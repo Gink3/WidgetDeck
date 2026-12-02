@@ -39,7 +39,8 @@ class WikiEditorBrowserTests(unittest.TestCase):
             self.base = f'http://127.0.0.1:{self.server.server_port}'
         self.playwright = sync_playwright().start()
         self.addCleanup(self.playwright.stop)
-        self.browser = self.playwright.chromium.launch()
+        executable = os.environ.get("WIKI_TEST_CHROMIUM")
+        self.browser = self.playwright.chromium.launch(**({"executable_path": executable} if executable else {}))
         self.addCleanup(self.browser.close)
         self.page = self.browser.new_page(viewport={'width': 1440, 'height': 1000})
         self.page.set_default_timeout(10000)
@@ -83,6 +84,21 @@ class WikiEditorBrowserTests(unittest.TestCase):
                 self.assertEqual(stored['content'], content)
                 toolbar.get_by_role('button', name='Wiki library', exact=True).click()
                 expect(self.page).to_have_url(self.base + '/tools/wiki?library=1')
+
+    def test_save_without_changes_keeps_page_workspace_and_reloads_as_rendered(self):
+        from playwright.sync_api import expect
+        toolbar = self.page.locator('.wiki-toolbar')
+        toolbar.get_by_role('button', name='Save', exact=True).click()
+        expect(toolbar.get_by_role('button', name='Read', exact=True)).to_have_attribute('aria-pressed', 'true')
+        expect(self.page).to_have_url(self.base + '/tools/wiki/scroll-test')
+        expect(self.page.locator('#article-top')).to_be_focused()
+        expect(toolbar.get_by_role('button', name='Wiki library', exact=True)).to_be_visible()
+        toolbar.get_by_role('button', name='Edit', exact=True).click()
+        expect(self.editor).to_have_value(self.content)
+        toolbar.get_by_role('button', name='Save', exact=True).click()
+        self.page.reload()
+        expect(toolbar.get_by_role('button', name='Read', exact=True)).to_have_attribute('aria-pressed', 'true')
+        expect(self.page.locator('#article-top')).to_contain_text('Line 0: article content')
 
     def test_library_entry_and_local_draft_return(self):
         from playwright.sync_api import expect

@@ -1097,10 +1097,10 @@ function Editor() {
   },[phone]);
   function changeMode(next) {
     setMode(next);
-    if(phone)requestAnimationFrame(()=>{
+    if(phone || next==="preview")requestAnimationFrame(()=>{
       const toolbar=editorRoot.current?.querySelector('.wiki-toolbar');
       const target=next==='edit'?editorRoot.current?.querySelector('.wiki-edit-pane'):editorRoot.current;
-      if(toolbar && target)scrollBy(0,target.getBoundingClientRect().top-(window.visualViewport?.offsetTop||0)-(next==='edit'?toolbar.getBoundingClientRect().height:0));
+      if(phone && toolbar && target)scrollBy(0,target.getBoundingClientRect().top-(window.visualViewport?.offsetTop||0)-(next==='edit'?toolbar.getBoundingClientRect().height:0));
       if(next==='edit')textarea.current?.focus({preventScroll:true});
       else {textarea.current?.blur();const article=editorRoot.current?.querySelector('.markdown-preview');if(article){article.tabIndex=-1;article.focus({preventScroll:true});}}
     });
@@ -1449,11 +1449,17 @@ function Editor() {
   }
   async function saveAndRead() {
     if (uploadBusy.current) {
-      setError("Wait for the document upload to finish before leaving.");
+      setError("Wait for the document upload to finish before saving.");
       return;
     }
     setLeaving(true);
-    if (await save()) changeMode("preview");
+    if (await save()) {
+      const url = new URL(location.href);
+      url.pathname = "/tools/wiki/" + draft.current.slug;
+      url.searchParams.delete("edit");
+      history.replaceState(null, "", url.pathname + url.search + url.hash);
+      changeMode("preview");
+    }
     setLeaving(false);
   }
   async function showHistory() {
@@ -1493,7 +1499,7 @@ function Editor() {
     <main ref={editorRoot} className={'wiki-editor'+(phone?' wiki-phone':'')} data-mode={mode} data-completing={Boolean(completion)}>
       <header className="wiki-toolbar">
         <button aria-label="Wiki library" onClick={returnToLibrary} disabled={uploading}>{phone?'Library':'Wiki library'}</button>
-        {mode !== "preview" && <button className="primary" disabled={leaving || uploading} onClick={saveAndRead}>
+        {mode !== "preview" && <button className="primary" title="Save and show the rendered page" disabled={leaving || uploading} onClick={saveAndRead}>
           {leaving ? "Saving…" : "Save"}
         </button>}
         <input
