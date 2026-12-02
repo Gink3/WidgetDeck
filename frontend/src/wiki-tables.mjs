@@ -23,6 +23,12 @@ function cells(line) {
   return parts;
 }
 
+export function isTableStart(header, divider = "") {
+  if (!header.includes("|")) return false;
+  const headings = cells(header), separator = cells(divider);
+  return headings.length > 0 && separator.length === headings.length && separator.every(cell => /^:?-{3,}:?$/.test(cell));
+}
+
 export function formatTableAt(content, caret) {
   const lines = content.split("\n");
   const starts = [];

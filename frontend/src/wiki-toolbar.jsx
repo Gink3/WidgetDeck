@@ -54,6 +54,7 @@ export function EditorToolbar({ insert, block, formatTable, editTable, wordWrap,
     { name: "Captioned image", group: "Elements", run: () => chooseImage("captioned") },
     { name: "Page link", group: "Wiki", run: () => insert("[[", "]]", "Page title") },
     { name: "Source citation", group: "Wiki", run: () => insert("[@", "]", "source-id") },
+    { name: "Checkbox", group: "Elements", run: () => insert("[ ] ") },
     { name: "Code block", group: "Elements", run: () => insert("\n```\n", "\n```\n", "code") },
     { name: "Quote", group: "Elements", run: () => block("> ") },
     { name: "Divider", group: "Elements", run: () => insert("\n\n---\n\n") },
@@ -71,7 +72,7 @@ export function EditorToolbar({ insert, block, formatTable, editTable, wordWrap,
     <div className="wiki-format-group" data-format-group="insert">{button("link", "Insert link", () => insert("[", "](https://)", "Link text"))}{button("image", "Insert image", () => chooseImage("inline"))}{button("table", "Insert table", () => insert("\n\n| Column 1 | Column 2 |\n| --- | --- |\n|  |  |\n\n"))}</div>
     <div className="wiki-format-menu-anchor">
       <button type="button" className="wiki-format-text" aria-expanded={menu === "table"} onMouseDown={e => e.preventDefault()} onClick={() => setMenu(menu === "table" ? "" : "table")}>Table tools<EditorIcon name="chevron" /></button>
-      {menu === "table" && <div className="wiki-format-menu" aria-label="Table tools">{[["row-before","Insert row above"],["row-after","Insert row below"],["delete-row","Delete row"],["column-before","Insert column left"],["column-after","Insert column right"],["delete-column","Delete column"]].map(([command,label]) => <button key={command} onMouseDown={e => e.preventDefault()} onClick={() => action(() => editTable(command))}>{label}</button>)}</div>}
+      {menu === "table" && <div className="wiki-format-menu" aria-label="Table tools"><button onMouseDown={e => e.preventDefault()} onClick={() => action(() => insert("[ ] "))}>Insert checkbox</button>{[["row-before","Insert row above"],["row-after","Insert row below"],["delete-row","Delete row"],["column-before","Insert column left"],["column-after","Insert column right"],["delete-column","Delete column"]].map(([command,label]) => <button key={command} onMouseDown={e => e.preventDefault()} onClick={() => action(() => editTable(command))}>{label}</button>)}</div>}
     </div>
     <button type="button" className="wiki-format-text" title="Align the Markdown table at the cursor" onMouseDown={e => e.preventDefault()} onClick={formatTable}>Format table</button>
     <button type="button" className="wiki-format-text" aria-pressed={wordWrap} title={wordWrap ? "Turn word wrap off" : "Turn word wrap on"} onMouseDown={e => e.preventDefault()} onClick={toggleWordWrap}>Word wrap</button>

@@ -2,6 +2,7 @@ import React, { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useRef,
 import { createRoot } from "react-dom/client";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
+import remarkTableCheckboxes from "./wiki-checkboxes.mjs";
 import rehypeRaw from "rehype-raw";
 import rehypeSanitize from "rehype-sanitize";
 import remarkMath from "remark-math";
@@ -213,7 +214,7 @@ function Markdown({ content, pages, counts = {}, navigation = true }) {
   );
   return (
     <ReactMarkdown
-      remarkPlugins={[remarkGfm, remarkMath]}
+      remarkPlugins={[remarkGfm, remarkMath, remarkTableCheckboxes]}
       rehypePlugins={[rehypeRaw, rehypeSanitize, [rehypeKatex, { trust: false, strict: "ignore" }]]}
       components={{
         ...headings,
@@ -1546,7 +1547,7 @@ function Editor() {
         </div>
       </header>
       <div ref={resumeHost} className="wiki-resume-host" />
-          {phone && <dialog ref={helpDialog} className="wiki-help-dialog" aria-label="Editing help"><h2>Editing help</h2><p>Use Insert for elements, macros and templates. Type [[ for pages, [@ for sources, or ::: for macros. Tap a suggestion to insert it. Enter also inserts a suggestion; Escape dismisses. Tab indents; Shift+Tab unindents. Use $…$ for inline math or $$ on separate lines for display math. Type a backslash inside an equation for LaTeX suggestions.</p><button type="button" autoFocus onClick={()=>helpDialog.current.close()}>Close help</button></dialog>}
+          {phone && <dialog ref={helpDialog} className="wiki-help-dialog" aria-label="Editing help"><h2>Editing help</h2><p>Use Insert for elements, macros and templates. Type [[ for pages, [@ for sources, or ::: for macros. Tap a suggestion to insert it. Enter also inserts a suggestion; Escape dismisses. Tab indents; Shift+Tab unindents. Use $…$ for inline math or $$ on separate lines for display math. Type a backslash inside an equation for LaTeX suggestions. In table cells, use [ ] for unchecked and [x] for checked boxes; these are read-only in the rendered page.</p><button type="button" autoFocus onClick={()=>helpDialog.current.close()}>Close help</button></dialog>}
       {error && (
         <div className="wiki-message" role="alert">
           {error} <button onClick={save}>Retry save</button>

@@ -12,3 +12,8 @@ test('code, ordinary brackets, and existing task lists stay unchanged', () => {
   const input = '```md\n[ ] Example\n```\n~~~\n[x] Example\n~~~\n    [ ] Code\n- [ ] Existing\n[link](url)\n\\[ ] Literal';
   assert.equal(normalizeTaskLists(input), input);
 });
+
+test('checkboxes in tables without outer pipes remain table cells', () => {
+  const source = '[ ] | Task\n--- | ---\n[x] | Done\n[ ] | Pending\n\n[ ] Ordinary task';
+  assert.equal(normalizeTaskLists(source), source.replace('[ ] Ordinary task','- [ ] Ordinary task'));
+});

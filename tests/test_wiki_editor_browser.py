@@ -437,6 +437,70 @@ class WikiEditorBrowserTests(unittest.TestCase):
         self.assertEqual(tables.nth(1).locator('tbody').inner_text(), 'Unchanged')
         self.assertEqual(self.client.get('/tools/wiki/api/pages/scroll-test').get_json()['page']['content'], content)
 
+    def test_table_checkboxes_render_in_preview_and_saved_page_without_changing_source(self):
+        from playwright.sync_api import expect
+        content = ('| Task | State |\n| --- | --- |\n'
+                   '| Pending | [ ] |\n| Done | [x] complete |\n| Bold | **[X]** |\n'
+                   '| Literal | `[ ]` and \\[x] and [ ](https://example.com) |\n\n'
+                   '[ ] | Task\n--- | ---\n[x] | No outer pipes\n\n'
+                   'Prose [ ] stays literal.\n\n<script>window.checkboxInjected=true</script>')
+        self.editor.fill(content)
+        self.page.get_by_role('button', name='Split', exact=True).click()
+        table = self.page.locator('#article-top table').first
+        boxes = table.get_by_role('checkbox')
+        expect(boxes).to_have_count(3)
+        expect(boxes.nth(0)).not_to_be_checked()
+        expect(boxes.nth(1)).to_be_checked()
+        expect(boxes.nth(2)).to_be_checked()
+        for box in boxes.all(): expect(box).to_be_disabled()
+        expect(table.locator('code')).to_have_text('[ ]')
+        expect(self.page.locator('#article-top table').nth(1).get_by_role('checkbox')).to_have_count(2)
+        self.page.get_by_role('button', name='Save', exact=True).click()
+        expect(self.page.get_by_role('button', name='Read', exact=True)).to_have_attribute('aria-pressed', 'true')
+        self.page.reload()
+        expect(self.page.get_by_role('button', name='Read', exact=True)).to_have_attribute('aria-pressed', 'true')
+        expect(boxes).to_have_count(3)
+        self.assertFalse(self.page.evaluate('Boolean(window.checkboxInjected)'))
+        expect(self.page.locator('#article-top script')).to_have_count(0)
+        self.assertEqual(self.client.get('/tools/wiki/api/pages/scroll-test').get_json()['page']['content'], content)
+        for width in (390, 900, 1440):
+            self.page.set_viewport_size({'width': width, 'height': 900})
+            self.assertLessEqual(self.page.evaluate('document.documentElement.scrollWidth'), width)
+
+    def test_table_tools_insert_checkbox_at_caret(self):
+        from playwright.sync_api import expect
+        content = '| Task | Done |\n| --- | --- |\n| Review |  |'
+        self.editor.fill(content)
+        caret = content.rindex('  |') + 1
+        self.editor.evaluate('(e,at)=>{e.focus();e.setSelectionRange(at,at)}', caret)
+        self.page.get_by_role('button', name='Table tools', exact=True).click()
+        self.page.get_by_role('button', name='Insert checkbox', exact=True).click()
+        expect(self.editor).to_be_focused()
+        expect(self.editor).to_have_value(content[:caret] + '[ ] ' + content[caret:])
+        self.page.get_by_role('button', name='Save', exact=True).click()
+        expect(self.page.locator('#article-top table').get_by_role('checkbox')).to_have_count(1)
+
+    def test_phone_checkbox_insertion_autosave_and_save_keep_page_context(self):
+        from playwright.sync_api import expect
+        self.page.set_viewport_size({'width': 390, 'height': 844})
+        content = '| Task | Done |\n| --- | --- |\n| Phone review |  |'
+        self.editor.fill(content)
+        caret = content.rindex('  |') + 1
+        self.editor.evaluate('(e,at)=>{e.focus();e.setSelectionRange(at,at)}', caret)
+        self.page.get_by_role('button', name='Insert', exact=True).click()
+        self.page.get_by_role('textbox', name='Find an element, macro, or template').fill('Checkbox')
+        self.page.get_by_role('button', name='Checkbox Elements', exact=True).click()
+        expect(self.editor).to_have_value(content[:caret] + '[ ] ' + content[caret:])
+        self.page.wait_for_function("document.querySelector('.wiki-save-status').textContent.trim() === 'Saved to server'")
+        expect(self.page.get_by_role('button', name='Edit', exact=True)).to_have_attribute('aria-pressed', 'true')
+        self.page.get_by_role('button', name='Save', exact=True).click()
+        expect(self.page.get_by_role('button', name='Read', exact=True)).to_have_attribute('aria-pressed', 'true')
+        expect(self.page.locator('#article-top')).to_be_focused()
+        self.page.reload()
+        expect(self.page.get_by_role('button', name='Read', exact=True)).to_have_attribute('aria-pressed', 'true')
+        expect(self.page.locator('#article-top table').get_by_role('checkbox')).to_have_count(1)
+        self.assertLessEqual(self.page.evaluate('document.documentElement.scrollWidth'), 390)
+
     def test_sort_triangles_stay_beside_long_headers_on_desktop_and_phone(self):
         self.editor.fill('| **A long column heading** | Another long column heading |\n| --- | --- |\n| B | 10 |\n| A | 2 |')
         self.page.get_by_role('button', name='Save', exact=True).click()

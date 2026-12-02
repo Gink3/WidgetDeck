@@ -1,3 +1,4 @@
+import { isTableStart } from "./wiki-tables.mjs";
 import { figureTemplate } from "./wiki-figures.mjs";
 import { mathCompletionAt } from "./wiki-math.mjs";
 export function continueList(content, start, end = start) {
@@ -25,8 +26,8 @@ export function continueList(content, start, end = start) {
 
 // Accept checklist shorthand while keeping saved Markdown unchanged.
 export function normalizeTaskLists(content) {
-  let fence = null;
-  return content.split("\n").map(line => {
+  let fence = null, table = false;
+  return content.split("\n").map((line, index, lines) => {
     const marker = line.match(/^ {0,3}(`{3,}|~{3,})(.*)$/);
     if (fence) {
       if (marker && marker[1][0] === fence[0] && marker[1].length >= fence.length && !marker[2].trim()) fence = null;
@@ -34,8 +35,13 @@ export function normalizeTaskLists(content) {
     }
     if (marker) {
       fence = marker[1];
+      table = false;
       return line;
     }
+    if (/^(?: {4}|\t)/.test(line)) table = false;
+    else if (isTableStart(line, lines[index + 1])) table = true;
+    else if (!line.trim() || !line.includes("|")) table = false;
+    if (table) return line;
     return line.replace(/^( {0,3})(\[[ xX]\])(?=\s|$)/, "$1- $2");
   }).join("\n");
 }
