@@ -32,9 +32,9 @@
       ? 'Some changes were not saved. Review this tool’s message before retrying.'
       : state.accepted ? 'Request accepted. Check this tool for completion.' : 'Saved';
     feedback.textContent = message;
-    // Wiki pages already report local drafts and server saves in their toolbar.
+    // Inline reporters already expose save progress in their own controls.
     // Keep global failures and asynchronous acceptance visible.
-    feedback.hidden = Boolean(document.querySelector('#wiki-root[data-page="editor"]'))
+    feedback.hidden = Boolean(document.querySelector('#wiki-root[data-page="editor"], [data-save-feedback="inline"]'))
       && !state.failures.size && !state.accepted;
     feedback.dataset.state = state.saving ? 'saving' : state.failures.size ? 'failed' : state.accepted ? 'accepted' : 'saved';
     window.dispatchEvent(new CustomEvent('widgetdeck:save-state', {
