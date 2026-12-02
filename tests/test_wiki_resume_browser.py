@@ -8,7 +8,7 @@ from browser_auth import auth_form
 class WikiResumeBrowserTests(unittest.TestCase):
     def start(self,pw):
         base=os.environ['WORKSPACE_TEST_BASE_URL'];self.assertEqual(base,'http://127.0.0.1:8020')
-        browser=pw.chromium.launch();context=browser.new_context(viewport={'width':390,'height':844},service_workers='block')
+        executable=os.environ.get("WIKI_TEST_CHROMIUM");browser=pw.chromium.launch(**({"executable_path":executable} if executable else {}));context=browser.new_context(viewport={'width':390,'height':844},service_workers='block')
         self.assertEqual(context.request.post(base+'/register',form={**auth_form(context.request,base),'username':'wiki-resume-'+secrets.token_hex(4),'password':secrets.token_urlsafe(32)},max_redirects=0).status,302)
         response=context.request.post(base+'/tools/wiki/api/pages',data={'title':'Foreground Article','content':'Original saved paragraph'});self.assertEqual(response.status,201)
         page=context.new_page();self.errors=[];page.on('pageerror',lambda error:self.errors.append(str(error)))

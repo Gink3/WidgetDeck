@@ -47,6 +47,7 @@ import { SortableTable } from "./wiki-sortable-table.jsx";
 import { EditorToolbar } from "./wiki-toolbar.jsx";
 import { usePhone } from './use-phone.mjs';
 import './wiki-phone.css';
+import './wiki-hierarchy.css';
 import { formatTableAt, editTableAt } from "./wiki-tables.mjs";
 const WikiGraph=lazy(()=>import("./wiki-graph.jsx").then(module=>({default:module.WikiGraph})));
 import { Inbox } from "./wiki-inbox.jsx";
@@ -1062,12 +1063,14 @@ function Editor() {
     inflight = useRef(null),
     timer = useRef(null);
   const [mathCaret, setMathCaret] = useState(null);
+  const inTable = Boolean(page && mathCaret !== null && formatTableAt(page.content, mathCaret));
   const pendingCaret = useRef(null);
   useLayoutEffect(() => {
     const pending = pendingCaret.current, input = textarea.current;
     if (!pending || !input) return;
     pendingCaret.current = null;
     input.setSelectionRange(pending.at, pending.end ?? pending.at, pending.direction ?? "none");
+    setMathCaret(pending.at);
     input.focus({ preventScroll: true });
     if (pending.viewport) {
       input.scrollTop = pending.viewport.top;
@@ -1278,6 +1281,7 @@ function Editor() {
     pendingCaret.current = { at, viewport };
   };
   const inspect = (input) => {
+    setMathCaret(input.selectionStart);
     setCompletion(
       completionAt(
         input.value,
@@ -1490,6 +1494,11 @@ function Editor() {
       setError(e.message);
     }
   }
+  const saveStatusDetail = status === "Unsaved" ? (localMessage || status)
+    : status === "Saving…" && localMessage ? `${localMessage} Saving to server…` : status;
+  const saveStatusLabel = status === "Saved to server" || status === "Refreshed saved page" ? "Saved"
+    : status === "Unsaved" ? "Unsaved" : status === "Saving…" ? "Saving…"
+    : status.startsWith("Saved locally") ? "Saved locally" : status;
   if (unavailable)
     return <UnavailablePage {...unavailable} slug={initialSlug} />;
   if (!page)
@@ -1499,55 +1508,40 @@ function Editor() {
   return (
     <main ref={editorRoot} className={'wiki-editor'+(phone?' wiki-phone':'')} data-mode={mode} data-completing={Boolean(completion)}>
       <header className="wiki-toolbar">
-        <button aria-label="Wiki library" onClick={returnToLibrary} disabled={uploading}>{phone?'Library':'Wiki library'}</button>
-        {mode !== "preview" && <button className="primary" title="Save and show the rendered page" disabled={leaving || uploading} onClick={saveAndRead}>
-          {leaving ? "Saving…" : "Save"}
-        </button>}
-        <input
-          value={page.title}
-          onChange={(e) => update({ title: e.target.value })}
-          aria-label="Page title"
-          readOnly={mode === "preview"}
-        />
-        <span className="wiki-save-status" role="status">{
-          status === "Unsaved" ? (localMessage || status)
-            : status === "Saving…" && localMessage ? `${localMessage} Saving to server…`
-            : status
-        }</span>
-        <div>
-          {["edit", "split", "preview"].map((m) => (
-            <button
-              key={m}
-              className={mode === m ? "selected" : ""}
-              aria-pressed={mode===m}
-              onClick={() => changeMode(m)}
-            >
-              {m === "preview" ? "Read" : m === "edit" ? "Edit" : phone?'Preview':'Split'}
-            </button>
-          ))}
-          <details className="workspace-more"><summary>More</summary><div>
-          {mode !== "preview" && <button aria-haspopup="dialog" aria-controls="wiki-page-settings-dialog" onClick={() => settingsDialog.current.showModal()}>Page settings</button>}
-          {phone && <button onClick={()=>helpDialog.current.showModal()}>Editing help</button>}
-          {phone && mode==='edit' && <button aria-controls="wiki-inbox" onClick={event=>{event.currentTarget.closest('details').open=false;document.querySelector('.wiki-inbox-toggle')?.click();}}>Inbox</button>}
-          <button onClick={showHistory}>History</button>
-          <button
-            disabled={uploading}
-            onClick={async () => {
-              if (!(await save())) return;
-              try {
-                await api("/pages/" + draft.current.slug, { method: "DELETE" });
-                location.href = "/tools/wiki";
-              } catch (e) {
-                setError(e.message);
-              }
-            }}
-          >
-            Trash
-          </button></div></details>
+        <nav className="wiki-page-location" aria-label="Wiki page navigation">
+          <button className="wiki-library-link" aria-label="Wiki library" onClick={returnToLibrary} disabled={uploading}>Wiki</button>
+          <span aria-hidden="true" className="wiki-breadcrumb-separator">/</span>
+          <input value={page.title} onChange={e => update({ title:e.target.value })} aria-label="Page title" readOnly={mode === "preview"} />
+        </nav>
+        <div className="wiki-page-actions">
+          <span className={'wiki-save-status'+(error?' offline':'')} role="status" title={saveStatusDetail} aria-label={saveStatusDetail}>{saveStatusLabel}</span>
+          <div className="wiki-mode-switch" role="group" aria-label="Page mode">
+            <button className={mode === "preview" ? "selected" : ""} aria-pressed={mode === "preview"} onClick={() => changeMode("preview")}>Read</button>
+            <button className={mode === "preview" ? "primary" : "selected"} aria-pressed={mode !== "preview"} onClick={() => changeMode("edit")}>Edit</button>
+          </div>
+          {mode !== "preview" && <button className="wiki-preview-toggle" aria-pressed={mode === "split"} title={phone ? "Switch between Markdown and preview" : "Show preview beside Markdown"} onClick={() => changeMode(mode === "split" ? "edit" : "split")}>Preview</button>}
+          {mode !== "preview" && <button className="primary wiki-save-button" title="Save and show the rendered page" disabled={leaving || uploading} onClick={saveAndRead}>{leaving ? "Saving…" : "Save"}</button>}
+          <details className="workspace-more wiki-page-more" onClick={e => {if(e.target.closest('button,a'))e.currentTarget.open=false;}}>
+            <summary aria-label="More page actions" title="More page actions">More</summary><div>
+              <button aria-haspopup="dialog" aria-controls="wiki-page-settings-dialog" onClick={() => {changeMode("edit");requestAnimationFrame(() => settingsDialog.current.showModal());}}>Page settings</button>
+              <button onClick={showHistory}>History</button>
+              <button onClick={() => {
+                const url=URL.createObjectURL(new Blob([draft.current.content],{type:'text/markdown;charset=utf-8'}));
+                const link=document.createElement('a');link.href=url;link.download=draft.current.slug+'.md';link.click();setTimeout(() => URL.revokeObjectURL(url),1000);
+              }}>Export Markdown</button>
+              <button onClick={()=>helpDialog.current.showModal()}>Editing help</button>
+              {phone && mode==='edit' && <button aria-controls="wiki-inbox" onClick={()=>document.querySelector('.wiki-inbox-toggle')?.click()}>Inbox</button>}
+              <div className="wiki-danger-actions"><button className="danger-button" disabled={uploading} onClick={async () => {
+                if (!(await save())) return;
+                try {await api("/pages/" + draft.current.slug,{method:"DELETE"});location.href="/tools/wiki";}
+                catch(e){setError(e.message);}
+              }}>Trash</button></div>
+            </div>
+          </details>
         </div>
       </header>
       <div ref={resumeHost} className="wiki-resume-host" />
-          {phone && <dialog ref={helpDialog} className="wiki-help-dialog" aria-label="Editing help"><h2>Editing help</h2><p>Use Insert for elements, macros and templates. Type [[ for pages, [@ for sources, or ::: for macros. Tap a suggestion to insert it. Enter also inserts a suggestion; Escape dismisses. Tab indents; Shift+Tab unindents. Use $…$ for inline math or $$ on separate lines for display math. Type a backslash inside an equation for LaTeX suggestions. In table cells, use [ ] for unchecked and [x] for checked boxes; these are read-only in the rendered page.</p><button type="button" autoFocus onClick={()=>helpDialog.current.close()}>Close help</button></dialog>}
+          {<dialog ref={helpDialog} className="wiki-help-dialog" aria-label="Editing help"><h2>Editing help</h2><p>Use Insert for elements, macros and templates. Type [[ for pages, [@ for sources, or ::: for macros. Tap a suggestion to insert it. Enter also inserts a suggestion; Escape dismisses. Tab indents; Shift+Tab unindents. Use $…$ for inline math or $$ on separate lines for display math. Type a backslash inside an equation for LaTeX suggestions. In table cells, use [ ] for unchecked and [x] for checked boxes; these are read-only in the rendered page.</p><button type="button" autoFocus onClick={()=>helpDialog.current.close()}>Close help</button></dialog>}
       {error && (
         <div className="wiki-message" role="alert">
           {error} <button onClick={save}>Retry save</button>
@@ -1680,6 +1674,7 @@ function Editor() {
           </div>
           </dialog>
           <EditorToolbar
+            inTable={inTable}
             insert={insert}
             wordWrap={wordWrap}
             toggleWordWrap={() => {
@@ -1749,10 +1744,6 @@ function Editor() {
                   input.value = "";
                 }}
           />
-          <p className="wiki-editor-hint">
-            Use Insert for elements, macros, and templates. Type [[ for pages, [@ for sources, or ::: for macros. Enter inserts a
-            suggestion; Escape dismisses. Tab indents; Shift+Tab unindents. Use $…$ for inline math or $$ on separate lines for display math. Type \ inside an equation for LaTeX suggestions.
-          </p>
           {completion && (
             <div
               className="wiki-completions"
@@ -1798,6 +1789,7 @@ function Editor() {
               update({ content: e.target.value });
               inspect(e.target);
             }}
+            onFocus={(e) => setMathCaret(e.currentTarget.selectionStart)}
             onClick={(e) => inspect(e.target)}
             onSelect={(e) => setMathCaret(e.currentTarget.selectionStart)}
             onKeyUp={(e) => {

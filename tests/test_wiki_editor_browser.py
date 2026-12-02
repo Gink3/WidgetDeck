@@ -60,15 +60,14 @@ class WikiEditorBrowserTests(unittest.TestCase):
     def upload(self, captioned=False):
         data = BytesIO()
         Image.new('RGB', (4, 4)).save(data, format='PNG')
-        if captioned:
-            self.page.get_by_role('button', name='Insert', exact=True).click()
+        self.page.get_by_role('button', name='Insert', exact=True).click()
         with self.page.expect_file_chooser() as chooser:
             self.page.get_by_role('button', name='Captioned image' if captioned else 'Insert image', exact=not captioned).click()
         chooser.value.set_files({'name': 'sample.png', 'mimeType': 'image/png', 'buffer': data.getvalue()})
 
     def test_save_returns_to_rendered_article_in_edit_and_split_modes(self):
         from playwright.sync_api import expect
-        for mode in ('Edit', 'Split'):
+        for mode in ('Edit', 'Preview'):
             with self.subTest(mode=mode):
                 self.page.goto(self.base + '/tools/wiki/scroll-test?edit=1')
                 editor = self.page.get_by_role('textbox', name='Article Markdown')
@@ -172,6 +171,7 @@ class WikiEditorBrowserTests(unittest.TestCase):
         at = content.index('xyz') + 2
         self.editor.evaluate('(el, at) => { el.focus(); el.setSelectionRange(at, at); el.scrollTop = 350; }', at)
         top = self.editor.evaluate('el => el.scrollTop')
+        self.page.get_by_role('button', name='Table tools', exact=True).click()
         self.page.get_by_role('button', name='Format table', exact=True).click()
         self.page.wait_for_timeout(100)
         state = self.editor.evaluate('el => ({value: el.value, at: el.selectionStart, end: el.selectionEnd, top: el.scrollTop})')
@@ -304,6 +304,7 @@ class WikiEditorBrowserTests(unittest.TestCase):
         self.assertNotIn(':::figure right', self.editor.input_value())
 
     def test_word_wrap_persists_across_pages_and_reload_without_changing_text(self):
+        self.page.get_by_role('button', name='More formatting', exact=True).click()
         toggle = self.page.get_by_role('button', name='Word wrap', exact=True)
         self.assertEqual(toggle.get_attribute('aria-pressed'), 'true')
         self.assertEqual(self.editor.get_attribute('wrap'), 'soft')
@@ -314,10 +315,12 @@ class WikiEditorBrowserTests(unittest.TestCase):
         self.client.post('/tools/wiki/api/pages', json={'title': 'Second page', 'content': long_content})
         self.page.goto(self.base + '/tools/wiki/second-page?edit=1')
         self.editor.wait_for()
+        self.page.get_by_role('button', name='More formatting', exact=True).click()
         self.assertEqual(self.editor.get_attribute('wrap'), 'off')
         self.assertTrue(self.editor.evaluate('el => el.scrollWidth > el.clientWidth'))
         self.page.reload()
         self.editor.wait_for()
+        self.page.get_by_role('button', name='More formatting', exact=True).click()
         self.assertEqual(self.editor.get_attribute('wrap'), 'off')
         toggle.click()
         self.assertEqual(self.editor.get_attribute('wrap'), 'soft')
@@ -325,10 +328,12 @@ class WikiEditorBrowserTests(unittest.TestCase):
         self.assertEqual(self.editor.input_value(), long_content)
         self.page.reload()
         self.editor.wait_for()
+        self.page.get_by_role('button', name='More formatting', exact=True).click()
         self.assertEqual(toggle.get_attribute('aria-pressed'), 'true')
 
     def test_word_wrap_still_toggles_when_storage_is_blocked(self):
         self.page.evaluate('() => { Storage.prototype.setItem = () => { throw new Error("Storage blocked"); }; }')
+        self.page.get_by_role('button', name='More formatting', exact=True).click()
         toggle = self.page.get_by_role('button', name='Word wrap', exact=True)
         toggle.click()
         self.assertEqual(self.editor.get_attribute('wrap'), 'off')
@@ -381,7 +386,7 @@ class WikiEditorBrowserTests(unittest.TestCase):
         with self.page.expect_response(lambda r: r.request.method == 'PUT' and r.url.endswith('/api/pages/scroll-test')) as saved:
             self.editor.press('Control+s')
         self.assertEqual(saved.value.json()['page']['content'],expected)
-        self.page.get_by_text('Saved to server',exact=True).first.wait_for()
+        self.page.get_by_text('Saved',exact=True).first.wait_for()
         self.page.goto(self.base+'/tools/wiki/scroll-test?edit=1');self.editor.wait_for()
         self.assertEqual(self.editor.input_value(),expected)
 
@@ -404,13 +409,14 @@ class WikiEditorBrowserTests(unittest.TestCase):
         self.page.route('**/api/pages/scroll-test', lambda route: pending.append(route) if route.request.method == 'PUT' else route.continue_())
         self.editor.fill('Draft awaiting server')
         status = self.page.locator('.wiki-save-status')
-        self.page.wait_for_function("() => document.querySelector('.wiki-save-status').textContent.includes('Draft saved on this device.')")
+        self.page.wait_for_function("() => document.querySelector('.wiki-save-status').getAttribute('aria-label').includes('Draft saved on this device.')")
         self.assertEqual(self.page.locator('.wiki-local-status').count(), 0)
         self.page.wait_for_timeout(800)
         self.assertEqual(len(pending), 1)
-        self.assertIn('Saving to server', status.inner_text())
+        self.assertIn('Saving to server', status.get_attribute('aria-label'))
+        self.assertEqual(status.inner_text(),'Saving…')
         pending[0].continue_()
-        self.page.wait_for_function("() => document.querySelector('.wiki-save-status').textContent.trim() === 'Saved to server'")
+        self.page.wait_for_function("() => document.querySelector('.wiki-save-status').textContent.trim() === 'Saved'")
         self.page.set_viewport_size({'width': 390, 'height': 844})
         self.assertTrue(status.is_visible())
 
@@ -445,7 +451,7 @@ class WikiEditorBrowserTests(unittest.TestCase):
                    '[ ] | Task\n--- | ---\n[x] | No outer pipes\n\n'
                    'Prose [ ] stays literal.\n\n<script>window.checkboxInjected=true</script>')
         self.editor.fill(content)
-        self.page.get_by_role('button', name='Split', exact=True).click()
+        self.page.get_by_role('button', name='Preview', exact=True).click()
         table = self.page.locator('#article-top table').first
         boxes = table.get_by_role('checkbox')
         expect(boxes).to_have_count(3)
@@ -491,7 +497,7 @@ class WikiEditorBrowserTests(unittest.TestCase):
         self.page.get_by_role('textbox', name='Find an element, macro, or template').fill('Checkbox')
         self.page.get_by_role('button', name='Checkbox Elements', exact=True).click()
         expect(self.editor).to_have_value(content[:caret] + '[ ] ' + content[caret:])
-        self.page.wait_for_function("document.querySelector('.wiki-save-status').textContent.trim() === 'Saved to server'")
+        self.page.wait_for_function("document.querySelector('.wiki-save-status').textContent.trim() === 'Saved'")
         expect(self.page.get_by_role('button', name='Edit', exact=True)).to_have_attribute('aria-pressed', 'true')
         self.page.get_by_role('button', name='Save', exact=True).click()
         expect(self.page.get_by_role('button', name='Read', exact=True)).to_have_attribute('aria-pressed', 'true')
@@ -500,6 +506,75 @@ class WikiEditorBrowserTests(unittest.TestCase):
         expect(self.page.get_by_role('button', name='Read', exact=True)).to_have_attribute('aria-pressed', 'true')
         expect(self.page.locator('#article-top table').get_by_role('checkbox')).to_have_count(1)
         self.assertLessEqual(self.page.evaluate('document.documentElement.scrollWidth'), 390)
+
+    def test_control_hierarchy_has_one_primary_action_and_optional_preview(self):
+        from playwright.sync_api import expect
+        toolbar=self.page.locator('.wiki-toolbar')
+        self.assertEqual(toolbar.locator('button.primary').all_text_contents(), ['Save'])
+        modes=self.page.get_by_role('group',name='Page mode')
+        expect(modes.get_by_role('button',name='Edit',exact=True)).to_have_attribute('aria-pressed','true')
+        expect(toolbar.get_by_role('button',name='Preview',exact=True)).to_have_attribute('aria-pressed','false')
+        toolbar.get_by_role('button',name='Preview',exact=True).click()
+        expect(toolbar.get_by_role('button',name='Preview',exact=True)).to_have_attribute('aria-pressed','true')
+        expect(modes.get_by_role('button',name='Edit',exact=True)).to_have_attribute('aria-pressed','true')
+        expect(self.editor).to_be_visible()
+        expect(self.page.locator('.wiki-preview-pane')).to_be_visible()
+        toolbar.get_by_role('button',name='Preview',exact=True).click()
+        for width in (390,900,1440):
+            self.page.set_viewport_size({'width':width,'height':900})
+            expect(self.editor).to_be_visible()
+            self.assertLessEqual(self.page.evaluate('document.documentElement.scrollWidth'),width)
+            self.assertEqual(self.page.get_by_role('toolbar',name='Text formatting').count(),1)
+            if os.environ.get('WIKI_HIERARCHY_SCREENSHOTS'):
+                folder=Path(os.environ['WIKI_HIERARCHY_SCREENSHOTS']);folder.mkdir(parents=True,exist_ok=True)
+                self.page.screenshot(path=str(folder/f'wiki-edit-{width}.png'),full_page=True)
+        toolbar.get_by_role('button',name='Save',exact=True).click()
+        expect(modes.get_by_role('button',name='Read',exact=True)).to_have_attribute('aria-pressed','true')
+        self.assertEqual(toolbar.locator('button.primary').all_text_contents(),['Edit'])
+        expect(toolbar.get_by_role('button',name='Preview',exact=True)).to_have_count(0)
+        expect(self.page.get_by_role('button',name='Table tools',exact=True)).to_have_count(0)
+        if os.environ.get('WIKI_HIERARCHY_SCREENSHOTS'):
+            self.page.screenshot(path=str(Path(os.environ['WIKI_HIERARCHY_SCREENSHOTS'])/'wiki-read-1440.png'),full_page=True)
+
+    def test_table_tools_follow_selection_and_insert_is_the_single_insertion_hub(self):
+        from playwright.sync_api import expect
+        expect(self.page.get_by_role('button',name='Table tools',exact=True)).to_have_count(0)
+        expect(self.page.get_by_role('button',name='Insert image',exact=True)).to_have_count(0)
+        content='Before\n\n| Name | Value |\n| --- | --- |\n| Example | 1 |\n\nAfter'
+        self.editor.fill(content)
+        at=content.index('Example')
+        self.editor.evaluate('(e,at)=>{e.focus();e.setSelectionRange(at,at)}',at)
+        self.editor.press('ArrowRight')
+        expect(self.page.get_by_role('button',name='Table tools',exact=True)).to_be_visible()
+        self.page.get_by_role('button',name='Table tools',exact=True).click()
+        self.page.get_by_role('button',name='Insert row below',exact=True).click()
+        expect(self.editor).to_be_focused()
+        self.assertIn('Example',self.editor.input_value())
+        self.editor.press('Control+End')
+        expect(self.page.get_by_role('button',name='Table tools',exact=True)).to_have_count(0)
+        self.page.get_by_role('button',name='Insert',exact=True).click()
+        for name in ['Insert link','Insert image','Insert table']:
+            expect(self.page.get_by_role('button',name=name,exact=True)).to_be_visible()
+
+    def test_page_management_is_in_more_and_markdown_export_preserves_draft(self):
+        from playwright.sync_api import expect
+        self.editor.fill('Export the current **draft**')
+        self.page.get_by_label('More page actions',exact=True).click()
+        with self.page.expect_download() as download:
+            self.page.get_by_role('button',name='Export Markdown',exact=True).click()
+        result=download.value
+        self.assertEqual(result.suggested_filename,'scroll-test.md')
+        self.assertEqual(Path(result.path()).read_text(),'Export the current **draft**')
+        expect(self.editor).to_have_value('Export the current **draft**')
+        self.page.get_by_role('button',name='Read',exact=True).click()
+        self.page.get_by_label('More page actions',exact=True).click()
+        self.page.get_by_role('button',name='Page settings',exact=True).click()
+        dialog=self.page.get_by_role('dialog',name='Page settings',exact=True)
+        expect(dialog).to_be_visible()
+        dialog.get_by_role('button',name='Close',exact=True).click()
+        expect(self.editor).to_be_visible()
+        self.page.get_by_label('More page actions',exact=True).click()
+        expect(self.page.locator('.wiki-danger-actions').get_by_role('button',name='Trash',exact=True)).to_be_visible()
 
     def test_sort_triangles_stay_beside_long_headers_on_desktop_and_phone(self):
         self.editor.fill('| **A long column heading** | Another long column heading |\n| --- | --- |\n| B | 10 |\n| A | 2 |')

@@ -12,7 +12,7 @@ from browser_auth import auth_form
 class WikiPhoneBrowserTests(unittest.TestCase):
     def start(self,pw):
         base=os.environ['WORKSPACE_TEST_BASE_URL'];self.assertEqual(base,'http://127.0.0.1:8020')
-        browser=pw.chromium.launch();context=browser.new_context(viewport={'width':390,'height':844},is_mobile=True,has_touch=True,accept_downloads=True,service_workers='block')
+        executable=os.environ.get("WIKI_TEST_CHROMIUM");browser=pw.chromium.launch(**({"executable_path":executable} if executable else {}));context=browser.new_context(viewport={'width':390,'height':844},is_mobile=True,has_touch=True,accept_downloads=True,service_workers='block')
         self.assertEqual(context.request.post(base+'/register',form={**auth_form(context.request,base),'username':'wiki-phone-'+secrets.token_hex(4),'password':secrets.token_urlsafe(32)},max_redirects=0).status,302)
         self.assertEqual(context.request.post(base+'/tools/wiki/api/pages',data={'title':'Phone Target','content':'Linked article'}).status,201)
         table='| '+' | '.join('Column '+str(i) for i in range(8))+' |\n| '+' | '.join('---' for _ in range(8))+' |\n| '+' | '.join('Long-cell-'+str(i)+'-value'*8 for i in range(8))+' |'
@@ -47,10 +47,11 @@ class WikiPhoneBrowserTests(unittest.TestCase):
                 page.set_viewport_size({'width':width,'height':height});self.assertLessEqual(page.evaluate('document.documentElement.scrollWidth'),width)
                 expect(page.get_by_role('button',name='Save',exact=True)).to_have_count(0)
                 self.assertGreaterEqual(page.get_by_role('button',name='Wiki library',exact=True).bounding_box()['height'],44)
+            page.get_by_role('button',name='Edit',exact=True).click()
             page.get_by_role('button',name='Preview',exact=True).click();expect(page.get_by_text('Preview of current edits',exact=True)).to_be_visible()
             expect(page.get_by_role('textbox',name='Article Markdown')).to_have_count(0)
             page.set_viewport_size({'width':1440,'height':1000})
-            expect(page.get_by_role('button',name='Split',exact=True)).to_have_attribute('aria-pressed','true')
+            expect(page.get_by_role('button',name='Preview',exact=True)).to_have_attribute('aria-pressed','true')
             expect(page.get_by_role('textbox',name='Article Markdown')).to_be_visible();expect(page.locator('.wiki-preview-pane')).to_be_visible()
             self.assertEqual(self.errors,[]);browser.close()
 

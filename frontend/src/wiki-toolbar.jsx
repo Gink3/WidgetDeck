@@ -22,7 +22,7 @@ const paths = {
 export function EditorIcon({ name }) {
   return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={paths[name] || paths.plus} /></svg>;
 }
-export function EditorToolbar({ insert, block, formatTable, editTable, wordWrap, toggleWordWrap, macros, uploadImage, undo, redo, canUndo, canRedo }) {
+export function EditorToolbar({ inTable, insert, block, formatTable, editTable, wordWrap, toggleWordWrap, macros, uploadImage, undo, redo, canUndo, canRedo }) {
   const [menu, setMenu] = useState(""), [search, setSearch] = useState("");
   const root = useRef(null), file = useRef(null);
   const imageMode = useRef("inline");
@@ -49,6 +49,9 @@ export function EditorToolbar({ insert, block, formatTable, editTable, wordWrap,
   const action = fn => { fn(); setMenu(""); setSearch(""); };
   const button = (name, label, fn, disabled = false) => <button type="button" title={label} aria-label={label} disabled={disabled} onMouseDown={e => e.preventDefault()} onClick={fn}><EditorIcon name={name} /></button>;
   const entries = [
+    { name: "Link", group: "Elements", ariaLabel:"Insert link", run: () => insert("[", "](https://)", "Link text") },
+    { name: "Image", group: "Elements", ariaLabel:"Insert image", run: () => chooseImage("inline") },
+    { name: "Table", group: "Elements", ariaLabel:"Insert table", run: () => insert("\n\n| Column 1 | Column 2 |\n| --- | --- |\n|  |  |\n\n") },
     { name: "Inline equation", group: "Math", run: () => insert("$", "$", "E = mc^2") },
     { name: "Display equation", group: "Math", run: () => insert("\n\n$$\n", "\n$$\n\n", "x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}") },
     { name: "Captioned image", group: "Elements", run: () => chooseImage("captioned") },
@@ -63,27 +66,36 @@ export function EditorToolbar({ insert, block, formatTable, editTable, wordWrap,
   ];
   return <div className="wiki-format-toolbar" data-menu-open={Boolean(menu)} ref={root} role="toolbar" aria-label="Text formatting">
     <div className="wiki-format-group">{button("undo", "Undo", undo, !canUndo)}{button("redo", "Redo", redo, !canRedo)}</div>
-    <div className="wiki-format-menu-anchor">
+    <div className="wiki-format-menu-anchor wiki-desktop-format">
       <button type="button" className="wiki-format-text" aria-expanded={menu === "style"} onMouseDown={e => e.preventDefault()} onClick={() => setMenu(menu === "style" ? "" : "style")}>Normal text<EditorIcon name="chevron" /></button>
       {menu === "style" && <div className="wiki-format-menu" aria-label="Text styles">{[["Normal text", ""], ["Heading 1", "# "], ["Heading 2", "## "], ["Heading 3", "### "], ["Heading 4", "#### "]].map(([name, prefix]) => <button key={name} onMouseDown={e => e.preventDefault()} onClick={() => action(() => block(prefix))}>{name}</button>)}</div>}
     </div>
-    <div className="wiki-format-group" data-format-group="emphasis">{button("bold", "Bold", () => insert("**", "**", "bold text"))}{button("italic", "Italic", () => insert("_", "_", "italic text"))}{button("strike", "Strikethrough", () => insert("~~", "~~", "text"))}{button("code", "Inline code", () => insert("`", "`", "code"))}</div>
-    <div className="wiki-format-group">{button("bullet", "Bulleted list", () => block("- "))}{button("numbered", "Numbered list", () => block("1. "))}{button("task", "Task list", () => block("- [ ] "))}</div>
-    <div className="wiki-format-group" data-format-group="insert">{button("link", "Insert link", () => insert("[", "](https://)", "Link text"))}{button("image", "Insert image", () => chooseImage("inline"))}{button("table", "Insert table", () => insert("\n\n| Column 1 | Column 2 |\n| --- | --- |\n|  |  |\n\n"))}</div>
-    <div className="wiki-format-menu-anchor">
-      <button type="button" className="wiki-format-text" aria-expanded={menu === "table"} onMouseDown={e => e.preventDefault()} onClick={() => setMenu(menu === "table" ? "" : "table")}>Table tools<EditorIcon name="chevron" /></button>
-      {menu === "table" && <div className="wiki-format-menu" aria-label="Table tools"><button onMouseDown={e => e.preventDefault()} onClick={() => action(() => insert("[ ] "))}>Insert checkbox</button>{[["row-before","Insert row above"],["row-after","Insert row below"],["delete-row","Delete row"],["column-before","Insert column left"],["column-after","Insert column right"],["delete-column","Delete column"]].map(([command,label]) => <button key={command} onMouseDown={e => e.preventDefault()} onClick={() => action(() => editTable(command))}>{label}</button>)}</div>}
+    <div className="wiki-format-group" data-format-group="emphasis">{button("bold", "Bold", () => insert("**", "**", "bold text"))}{button("italic", "Italic", () => insert("_", "_", "italic text"))}</div>
+    <div className="wiki-format-menu-anchor wiki-desktop-format">
+      <button type="button" className="wiki-format-text" aria-expanded={menu === "lists"} onMouseDown={e => e.preventDefault()} onClick={() => setMenu(menu === "lists" ? "" : "lists")}>Lists<EditorIcon name="chevron" /></button>
+      {menu === "lists" && <div className="wiki-format-menu" aria-label="Lists">{[["Bulleted list","- "],["Numbered list","1. "],["Task list","- [ ] "]].map(([name,prefix]) => <button key={name} onMouseDown={e => e.preventDefault()} onClick={() => action(() => block(prefix))}>{name}</button>)}</div>}
     </div>
-    <button type="button" className="wiki-format-text" title="Align the Markdown table at the cursor" onMouseDown={e => e.preventDefault()} onClick={formatTable}>Format table</button>
-    <button type="button" className="wiki-format-text" aria-pressed={wordWrap} title={wordWrap ? "Turn word wrap off" : "Turn word wrap on"} onMouseDown={e => e.preventDefault()} onClick={toggleWordWrap}>Word wrap</button>
+    {inTable && <div className="wiki-format-menu-anchor wiki-context-tools">
+      <button type="button" className="wiki-format-text" aria-label="Table tools" aria-expanded={menu === "table"} onMouseDown={e => e.preventDefault()} onClick={() => setMenu(menu === "table" ? "" : "table")}><EditorIcon name="table" /><span className="wiki-table-tool-label">Table tools</span></button>
+      {menu === "table" && <div className="wiki-format-menu" aria-label="Table tools"><button onMouseDown={e => e.preventDefault()} onClick={() => action(() => insert("[ ] "))}>Insert checkbox</button><button onMouseDown={e => e.preventDefault()} onClick={() => action(formatTable)}>Format table</button>{[["row-before","Insert row above"],["row-after","Insert row below"],["delete-row","Delete row"],["column-before","Insert column left"],["column-after","Insert column right"],["delete-column","Delete column"]].map(([command,label]) => <button key={command} onMouseDown={e => e.preventDefault()} onClick={() => action(() => editTable(command))}>{label}</button>)}</div>}
+    </div>}
+    <div className="wiki-format-menu-anchor wiki-format-overflow">
+      <button type="button" className="wiki-format-text" aria-label="More formatting" title="More formatting" aria-expanded={menu === "format"} onMouseDown={e => e.preventDefault()} onClick={() => setMenu(menu === "format" ? "" : "format")}>⋯</button>
+      {menu === "format" && <div className="wiki-format-menu" aria-label="More formatting">
+        <div className="wiki-mobile-format">{[["Normal text",""],["Heading 1","# "],["Heading 2","## "],["Heading 3","### "],["Heading 4","#### "],["Bulleted list","- "],["Numbered list","1. "],["Task list","- [ ] "]].map(([name,prefix]) => <button key={name} onMouseDown={e => e.preventDefault()} onClick={() => action(() => block(prefix))}>{name}</button>)}</div>
+        <button onMouseDown={e => e.preventDefault()} onClick={() => action(() => insert("~~","~~","text"))}>Strikethrough</button>
+        <button onMouseDown={e => e.preventDefault()} onClick={() => action(() => insert("`","`","code"))}>Inline code</button>
+        <button aria-pressed={wordWrap} onMouseDown={e => e.preventDefault()} onClick={toggleWordWrap}>Word wrap</button>
+      </div>}
+    </div>
     <input ref={file} type="file" hidden accept="image/png,image/jpeg,image/gif,image/webp,image/avif" aria-label="Upload image" onChange={e => {
       const captioned = imageMode.current === "captioned";
       imageMode.current = "inline";
       uploadImage(e, { captioned });
     }} />
     <div className="wiki-format-menu-anchor">
-      <button type="button" className="wiki-format-text" title="Insert elements, macros, and templates" aria-expanded={menu === "insert"} onMouseDown={e => e.preventDefault()} onClick={() => { setMenu(menu === "insert" ? "" : "insert"); setSearch(""); }}><EditorIcon name="plus" />Insert<EditorIcon name="chevron" /></button>
-      {menu === "insert" && <div className="wiki-format-menu wiki-insert-menu" aria-label="Insert elements"><input autoFocus aria-label="Find an element, macro, or template" placeholder="Search elements, macros, templates…" value={search} onChange={e => setSearch(e.target.value)} />{entries.filter(e => (e.name + " " + e.group).toLowerCase().includes(search.toLowerCase())).map(e => <button key={e.group + e.name} onMouseDown={event => event.preventDefault()} onClick={() => action(e.run)}><span>{e.name}</span><small>{e.group}</small></button>)}{macros.error && <p role="alert">{macros.error}</p>}</div>}
+      <button type="button" className="wiki-format-text wiki-insert-trigger" title="Insert elements, macros, and templates" aria-expanded={menu === "insert"} onMouseDown={e => e.preventDefault()} onClick={() => { setMenu(menu === "insert" ? "" : "insert"); setSearch(""); }}><EditorIcon name="plus" />Insert<EditorIcon name="chevron" /></button>
+      {menu === "insert" && <div className="wiki-format-menu wiki-insert-menu" aria-label="Insert elements"><input autoFocus aria-label="Find an element, macro, or template" placeholder="Search elements, macros, templates…" value={search} onChange={e => setSearch(e.target.value)} />{entries.filter(e => (e.name + " " + e.group).toLowerCase().includes(search.toLowerCase())).map(e => <button key={e.group + e.name} aria-label={e.ariaLabel} onMouseDown={event => event.preventDefault()} onClick={() => action(e.run)}><span>{e.name}</span><small>{e.group}</small></button>)}{macros.error && <p role="alert">{macros.error}</p>}</div>}
     </div>
   </div>;
 }
