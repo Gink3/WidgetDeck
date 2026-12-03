@@ -263,3 +263,42 @@ class RuntimeBrowserTests(unittest.TestCase):
             expect(page.locator('#pwa-save-feedback')).to_have_attribute('data-state', 'saved')
             expect(page.locator('#pwa-save-feedback')).to_be_hidden()
             browser.close()
+
+
+    def test_wordle_validation_is_local_but_write_failures_stay_visible(self):
+        from unittest.mock import patch
+        from playwright.sync_api import sync_playwright, expect
+        csrf=self.client.get('/api/tools/wordle/game').json['csrf_token']
+        with patch('dashboard.wordle.secrets.choice',return_value='apple'):
+            response=self.client.post('/api/tools/wordle/games',json={'word_length':5,'hard_mode':False},headers={'X-CSRF-Token':csrf})
+        self.assertEqual(response.status_code,201)
+        game=response.json['game'];endpoint='/api/tools/wordle/games/'+game['id']+'/guesses'
+        with sync_playwright() as pw:
+            browser=pw.chromium.launch();page=self.context(browser).new_page()
+            page.goto(self.base+'/tools/wordle')
+            expect(page.locator('#wordle-status')).to_contain_text('0 of 6 guesses used')
+            def guess(word):
+                expect(page.locator('#wordle-submit')).to_be_enabled()
+                page.locator('#wordle-play').click()
+                for _ in range(7):page.keyboard.press('Backspace')
+                page.keyboard.type(word);page.keyboard.press('Enter')
+            guess('zzzzz')
+            expect(page.locator('#wordle-status')).to_have_text('Choose a word from the English 5-letter dictionary.')
+            expect(page.locator('#pwa-save-feedback')).not_to_be_visible()
+            self.assertEqual(page.evaluate('WidgetDeckRuntime.state.failures.size'),0)
+            self.assertEqual(self.client.get('/api/tools/wordle/game').json['game']['guesses'],[])
+            # A mislabeled server failure still must be treated as a failed write.
+            page.route('**'+endpoint,lambda route:route.fulfill(status=503,headers={'X-WidgetDeck-Outcome':'validation'},json={'error':'Try again later.'}))
+            guess('crane');expect(page.locator('#wordle-status')).to_have_text('Try again later.')
+            expect(page.locator('#pwa-save-feedback')).to_have_attribute('data-state','failed')
+            expect(page.locator('#pwa-save-feedback')).to_be_visible()
+            page.unroute('**'+endpoint)
+            # Rejecting another invalid word must not clear the real failed-save warning.
+            guess('zzzzz');expect(page.locator('#wordle-status')).to_have_text('Choose a word from the English 5-letter dictionary.')
+            expect(page.locator('#pwa-save-feedback')).to_have_attribute('data-state','failed')
+            expect(page.locator('#pwa-save-feedback')).to_be_visible()
+            guess('crane');expect(page.locator('#wordle-status')).to_contain_text('1 of 6 guesses used')
+            self.assertEqual(page.evaluate('WidgetDeckRuntime.state.failures.size'),0)
+            saved=self.client.get('/api/tools/wordle/game').json['game']
+            self.assertEqual(saved['guesses'][0]['word'],'crane');self.assertEqual(saved['revision'],game['revision']+1)
+            browser.close()

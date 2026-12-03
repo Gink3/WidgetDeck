@@ -29,13 +29,20 @@ class WordleTests(unittest.TestCase):
         self.assertIsNotNone(hard_error(history,'ample'))
         self.assertIsNone(hard_error(history,'apple'))
         game=self.start(True).json['game']
-        self.assertEqual(self.guess(game,'zzzzz').status_code,400)
+        rejected=self.guess(game,'zzzzz')
+        self.assertEqual(rejected.status_code,400)
+        self.assertEqual(rejected.headers.get('X-WidgetDeck-Outcome'),'validation')
+        self.assertEqual(self.client.get('/api/tools/wordle/game').json['game']['revision'],game['revision'])
         game=self.guess(game,'allee').json['game']
-        self.assertEqual(self.guess(game,'ocean').status_code,400)
+        rejected=self.guess(game,'ocean')
+        self.assertEqual(rejected.status_code,400)
+        self.assertEqual(rejected.headers.get('X-WidgetDeck-Outcome'),'validation')
         self.assertNotIn('answer',game)
         response=self.guess(game,'apple');self.assertEqual(response.json['game']['status'],'won')
         self.assertEqual(response.json['stats']['wins'],1);self.assertEqual(response.json['stats']['distribution']['2'],1)
-        self.assertEqual(self.guess(game,'apple').status_code,409)
+        stale=self.guess(game,'apple')
+        self.assertEqual(stale.status_code,409)
+        self.assertIsNone(stale.headers.get('X-WidgetDeck-Outcome'))
 
     def test_six_and_seven_letter_games_validate_and_score_full_words(self):
         for length,answer in ((6,'almost'),(7,'balance')):
@@ -107,7 +114,9 @@ class WordleTests(unittest.TestCase):
         game=self.start().json['game']
         self.assertEqual(self.client.get('/api/activity').json['activity'],[])
         self.assertEqual(self.guess(game,'apple').status_code,200)
-        self.assertEqual(self.guess(game,'apple').status_code,409)
+        stale=self.guess(game,'apple')
+        self.assertEqual(stale.status_code,409)
+        self.assertIsNone(stale.headers.get('X-WidgetDeck-Outcome'))
         feed=self.client.get('/api/activity').json
         self.assertEqual(len(feed['activity']),1)
         event=feed['activity'][0]

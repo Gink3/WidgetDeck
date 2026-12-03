@@ -143,11 +143,11 @@ def submit_guess(game_id):
         if not game:return jsonify(error='Game not found.'),404
         if game['status']!='active' or game['revision']!=data['revision']:return jsonify(error='Game changed. Reload to see the latest guesses.'),409
         if not re.fullmatch(r'[a-z]{%d}'%game['word_length'],word) or word not in WORD_LISTS[game['word_length']]:
-            return jsonify(error=f"Choose a word from the English {game['word_length']}-letter dictionary."),400
+            return jsonify(error=f"Choose a word from the English {game['word_length']}-letter dictionary."),400,{'X-WidgetDeck-Outcome':'validation'}
         guesses=json.loads(game['guesses'])
         if game['hard_mode']:
             error=hard_error(guesses,word)
-            if error:return jsonify(error=error),400
+            if error:return jsonify(error=error),400,{'X-WidgetDeck-Outcome':'validation'}
         guesses.append({'word':word,'marks':score(game['answer'],word)})
         status='won' if word==game['answer'] else 'lost' if len(guesses)==6 else 'active'
         connection.execute('UPDATE wordle_games SET guesses=?,status=?,revision=revision+1,updated_at=? WHERE id=?',

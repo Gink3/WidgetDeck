@@ -111,6 +111,12 @@ not change the API, transmit a header, authorize work, or replay requests. Older
 shells without this observer simply ignore the extra fetch option. Widgets still
 provide their own action-specific progress, result and error messages.
 
+Expected field validation can return HTTP 400 or 422 with
+`X-WidgetDeck-Outcome: validation`. Wordle uses this for dictionary and Hard Mode
+rejections. These responses retain local validation feedback without a global
+Saved/failed-save notice. They do not clear an earlier unresolved write failure;
+other statuses, network errors and unmarked errors keep normal failure handling.
+
 ### Foreground refresh and interrupted saves
 
 Widget API 1.7 provides guarded foreground read/apply callbacks. Dirty edits,

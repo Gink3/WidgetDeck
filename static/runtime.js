@@ -26,7 +26,7 @@
     state.reachable = value;
     window.dispatchEvent(new CustomEvent('widgetdeck:connection', { detail: { reachable: value } }));
   }
-  function saveState() {
+  function saveState(quiet = false) {
     clearTimeout(feedbackTimer);
     const message = state.saving ? 'Saving…' : state.failures.size
       ? 'Some changes were not saved. Review this tool’s message before retrying.'
@@ -34,7 +34,7 @@
     feedback.textContent = message;
     // Inline reporters already expose save progress in their own controls.
     // Keep global failures and asynchronous acceptance visible.
-    feedback.hidden = Boolean(document.querySelector('#wiki-root[data-page="editor"], [data-save-feedback="inline"]'))
+    feedback.hidden = (quiet && !state.saving || Boolean(document.querySelector('#wiki-root[data-page="editor"], [data-save-feedback="inline"]')))
       && !state.failures.size && !state.accepted;
     feedback.dataset.state = state.saving ? 'saving' : state.failures.size ? 'failed' : state.accepted ? 'accepted' : 'saved';
     window.dispatchEvent(new CustomEvent('widgetdeck:save-state', {
@@ -85,13 +85,17 @@
       if (!state.saving) state.accepted = false;
       state.saving++; saveState();
     }
+    let validation = false;
     try {
       const response = await nativeFetch(input, options);
       reachable(true);
       if (response.status === 401) expired();
+      // Expected input rejection is not a failed write. It also cannot resolve
+      // an earlier failed write to the same resource. Other errors stay visible.
+      validation = [400, 422].includes(response.status) && response.headers.get('X-WidgetDeck-Outcome') === 'validation';
       if (mutation) {
         if (response.ok) state.failures.delete(key);
-        else state.failures.set(key, response.status);
+        else if (!validation) state.failures.set(key, response.status);
         // A background job's acceptance is not proof that its content was saved.
         if (response.status === 202) state.accepted = true;
       }
@@ -103,7 +107,7 @@
     } finally {
       if (mutation) {
         state.saving--;
-        saveState();
+        saveState(validation);
       }
     }
   };
