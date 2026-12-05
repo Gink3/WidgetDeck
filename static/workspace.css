@@ -29,3 +29,21 @@ body,body[data-owner]{min-height:100vh;background:var(--workspace-background);ba
 .dashboard{background:transparent}
 
 .remember-login{display:flex;align-items:center;gap:10px;font-weight:normal}.remember-login input{width:20px;height:20px;flex:none}.remember-login{min-height:44px}
+
+/* Category buttons are direct header entries; only the selected menu expands. */
+body>header>#main-navigation{flex-wrap:wrap;justify-content:flex-end;min-width:0}
+#main-navigation .utility-menu{align-self:center;max-width:100%}
+#main-navigation .utility-menu>summary{min-height:44px;padding:8px 12px;gap:6px}
+#main-navigation .utility-menu>summary>span{max-width:18ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#main-navigation .utility-menu:not([open])>.utility-menu-list{display:none}
+#main-navigation .utility-menu[open]>.utility-menu-list{display:block}
+#main-navigation .utility-menu-list{width:300px;max-width:calc(100vw - 16px);box-sizing:border-box;border-radius:8px;box-shadow:0 12px 32px #0006}
+#main-navigation .utility-menu-list a{white-space:normal;overflow-wrap:anywhere}
+@media(min-width:721px){body>header{gap:16px}.header-identity{flex-shrink:1}.header-identity+nav{max-width:none;overflow:visible}}
+@media(max-width:720px){
+ .mobile-nav-ready>header>#main-navigation{justify-content:flex-start;flex-wrap:nowrap}
+ #main-navigation .utility-menu{align-self:stretch}
+ #main-navigation .utility-menu>summary{justify-content:space-between;width:100%}
+ #main-navigation .utility-menu>summary>span{max-width:none;white-space:normal;overflow-wrap:anywhere}
+ #main-navigation .utility-menu-list{max-height:none;max-width:100%;width:100%;box-shadow:none}
+}

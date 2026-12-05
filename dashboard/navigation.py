@@ -58,5 +58,9 @@ def init_navigation(app):
                    if not link['external'] and (request.path == urlsplit(link['url']).path
                    or request.path.startswith(urlsplit(link['url']).path.rstrip('/') + '/'))]
         active = max(matches, key=lambda link: len(link['url']), default=None)
+        for group in groups:
+            for link in group['links']:
+                link['active'] = link is active
+            group['active'] = any(link['active'] for link in group['links'])
         return {'utility_groups': groups, 'widget_settings': templates,
                 'active_widget_name': active['label'] if active else None}

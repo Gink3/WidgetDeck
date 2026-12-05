@@ -26,5 +26,11 @@ class UtilityNavigationTests(unittest.TestCase):
                                 from flask import url_for
                                 self.assertEqual(client.get(url_for(endpoint)).status_code,200)
                 self.assertEqual(len(ids),len(set(ids)))
-                self.assertIn('id="utility-menu-search"',client.get('/settings').text)
+                settings=client.get('/settings').text
+                self.assertIn('id="utility-menu-search"',settings)
+                for category,_ in GROUPS:self.assertIn('data-utility-group="'+category+'"',settings)
+                self.assertNotIn('>Utilities</summary>',settings)
+                nested=client.get('/tools/wiki/new').text
+                self.assertIn('data-utility-group="Knowledge"><summary class="active"',nested)
+                self.assertNotIn('data-utility-group="Games"><summary class="active"',nested)
             finally:sys.modules.pop(name,None)
