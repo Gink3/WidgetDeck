@@ -184,7 +184,6 @@ class WikiEditorBrowserTests(unittest.TestCase):
         at = content.index('xyz') + 2
         self.editor.evaluate('(el, at) => { el.focus(); el.setSelectionRange(at, at); el.scrollTop = 350; }', at)
         top = self.editor.evaluate('el => el.scrollTop')
-        self.page.get_by_role('button', name='Table tools', exact=True).click()
         self.page.get_by_role('button', name='Format table', exact=True).click()
         self.page.wait_for_timeout(100)
         state = self.editor.evaluate('el => ({value: el.value, at: el.selectionStart, end: el.selectionEnd, top: el.scrollTop})')
@@ -382,7 +381,6 @@ class WikiEditorBrowserTests(unittest.TestCase):
         self.editor.fill(content)
         def command(label,needle):
             self.editor.evaluate('(el,needle)=>{el.focus();const at=el.value.indexOf(needle);el.setSelectionRange(at,at)}',needle)
-            self.page.get_by_role('button',name='Table tools',exact=True).click()
             self.page.get_by_role('button',name=label,exact=True).click()
         command('Insert row below','Alpha')
         self.assertEqual(len([line for line in self.editor.input_value().splitlines() if line.startswith('|')]),5)
@@ -537,7 +535,6 @@ class WikiEditorBrowserTests(unittest.TestCase):
         self.editor.fill(content)
         caret = content.rindex('  |') + 1
         self.editor.evaluate('(e,at)=>{e.focus();e.setSelectionRange(at,at)}', caret)
-        self.page.get_by_role('button', name='Table tools', exact=True).click()
         self.page.get_by_role('button', name='Insert checkbox', exact=True).click()
         expect(self.editor).to_be_focused()
         expect(self.editor).to_have_value(content[:caret] + '[ ] ' + content[caret:])
@@ -604,6 +601,14 @@ class WikiEditorBrowserTests(unittest.TestCase):
         self.editor.evaluate('(e,at)=>{e.focus();e.setSelectionRange(at,at)}',at)
         self.editor.press('ArrowRight')
         expect(self.page.get_by_role('button',name='Table tools',exact=True)).to_be_visible()
+        expect(self.page.get_by_role('group',name='Table tools',exact=True)).to_be_visible()
+        self.assertEqual(self.editor.input_value(),content)
+        for width in (1440,390):
+            self.page.set_viewport_size({'width':width,'height':900})
+            expect(self.page.get_by_role('button',name='Format table',exact=True)).to_be_visible()
+            self.assertLessEqual(self.page.evaluate('document.documentElement.scrollWidth'),width)
+        self.page.get_by_role('button',name='Table tools',exact=True).click()
+        expect(self.page.get_by_role('group',name='Table tools',exact=True)).to_have_count(0)
         self.page.get_by_role('button',name='Table tools',exact=True).click()
         self.page.get_by_role('button',name='Insert row below',exact=True).click()
         expect(self.editor).to_be_focused()

@@ -24,6 +24,8 @@ export function EditorIcon({ name }) {
 }
 export function EditorToolbar({ inTable, insert, block, formatTable, editTable, wordWrap, toggleWordWrap, macros, uploadImage, undo, redo, canUndo, canRedo }) {
   const [menu, setMenu] = useState(""), [search, setSearch] = useState(""), [textColor, setTextColor] = useState("#e57373");
+  const [tableToolsOpen, setTableToolsOpen] = useState(inTable);
+  useEffect(() => { setTableToolsOpen(inTable); }, [inTable]);
   const root = useRef(null), file = useRef(null);
   const imageMode = useRef("inline");
   const chooseImage = mode => { imageMode.current = mode; file.current.click(); };
@@ -83,10 +85,7 @@ export function EditorToolbar({ inTable, insert, block, formatTable, editTable, 
       <button type="button" className="wiki-format-text" aria-expanded={menu === "lists"} onMouseDown={e => e.preventDefault()} onClick={() => setMenu(menu === "lists" ? "" : "lists")}>Lists<EditorIcon name="chevron" /></button>
       {menu === "lists" && <div className="wiki-format-menu" aria-label="Lists">{[["Bulleted list","- "],["Numbered list","1. "],["Task list","- [ ] "]].map(([name,prefix]) => <button key={name} onMouseDown={e => e.preventDefault()} onClick={() => action(() => block(prefix))}>{name}</button>)}</div>}
     </div>
-    {inTable && <div className="wiki-format-menu-anchor wiki-context-tools">
-      <button type="button" className="wiki-format-text" aria-label="Table tools" aria-expanded={menu === "table"} onMouseDown={e => e.preventDefault()} onClick={() => setMenu(menu === "table" ? "" : "table")}><EditorIcon name="table" /><span className="wiki-table-tool-label">Table tools</span></button>
-      {menu === "table" && <div className="wiki-format-menu" aria-label="Table tools"><button onMouseDown={e => e.preventDefault()} onClick={() => action(() => insert("[ ] "))}>Insert checkbox</button><button onMouseDown={e => e.preventDefault()} onClick={() => action(formatTable)}>Format table</button>{[["row-before","Insert row above"],["row-after","Insert row below"],["delete-row","Delete row"],["column-before","Insert column left"],["column-after","Insert column right"],["delete-column","Delete column"]].map(([command,label]) => <button key={command} onMouseDown={e => e.preventDefault()} onClick={() => action(() => editTable(command))}>{label}</button>)}</div>}
-    </div>}
+    {inTable && <button type="button" className="wiki-format-text wiki-context-tools" aria-label="Table tools" aria-controls="wiki-table-tools" aria-expanded={tableToolsOpen} onMouseDown={e => e.preventDefault()} onClick={() => setTableToolsOpen(!tableToolsOpen)}><EditorIcon name="table" /><span>Table tools</span></button>}
     <div className="wiki-format-menu-anchor wiki-format-overflow">
       <button type="button" className="wiki-format-text" aria-label="More formatting" title="More formatting" aria-expanded={menu === "format"} onMouseDown={e => e.preventDefault()} onClick={() => setMenu(menu === "format" ? "" : "format")}>⋯</button>
       {menu === "format" && <div className="wiki-format-menu" aria-label="More formatting">
@@ -105,5 +104,12 @@ export function EditorToolbar({ inTable, insert, block, formatTable, editTable, 
       <button type="button" className="wiki-format-text wiki-insert-trigger" title="Insert elements, macros, and templates" aria-expanded={menu === "insert"} onMouseDown={e => e.preventDefault()} onClick={() => { setMenu(menu === "insert" ? "" : "insert"); setSearch(""); }}><EditorIcon name="plus" />Insert<EditorIcon name="chevron" /></button>
       {menu === "insert" && <div className="wiki-format-menu wiki-insert-menu" aria-label="Insert elements"><input autoFocus aria-label="Find an element, macro, or template" placeholder="Search elements, macros, templates…" value={search} onChange={e => setSearch(e.target.value)} />{entries.filter(e => (e.name + " " + e.group).toLowerCase().includes(search.toLowerCase())).map(e => <button key={e.group + e.name} aria-label={e.ariaLabel} onMouseDown={event => event.preventDefault()} onClick={() => action(e.run)}><span>{e.name}</span><small>{e.group}</small></button>)}{macros.error && <p role="alert">{macros.error}</p>}</div>}
     </div>
+    {inTable && tableToolsOpen && <div id="wiki-table-tools" className="wiki-table-tools" role="group" aria-label="Table tools">
+      <span className="wiki-table-context">Table</span>
+      <button type="button" onMouseDown={e => e.preventDefault()} onClick={formatTable}>Format table</button>
+      <button type="button" onMouseDown={e => e.preventDefault()} onClick={() => insert("[ ] ")}>Insert checkbox</button>
+      {[["row-before","Insert row above"],["row-after","Insert row below"],["delete-row","Delete row"],["column-before","Insert column left"],["column-after","Insert column right"],["delete-column","Delete column"]].map(([command,label]) => <button type="button" key={command} onMouseDown={e => e.preventDefault()} onClick={() => editTable(command)}>{label}</button>)}
+    </div>}
+
   </div>;
 }
