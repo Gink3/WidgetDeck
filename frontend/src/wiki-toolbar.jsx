@@ -23,7 +23,7 @@ export function EditorIcon({ name }) {
   return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={paths[name] || paths.plus} /></svg>;
 }
 export function EditorToolbar({ inTable, insert, block, formatTable, editTable, wordWrap, toggleWordWrap, macros, uploadImage, undo, redo, canUndo, canRedo }) {
-  const [menu, setMenu] = useState(""), [search, setSearch] = useState("");
+  const [menu, setMenu] = useState(""), [search, setSearch] = useState(""), [textColor, setTextColor] = useState("#e57373");
   const root = useRef(null), file = useRef(null);
   const imageMode = useRef("inline");
   const chooseImage = mode => { imageMode.current = mode; file.current.click(); };
@@ -71,6 +71,14 @@ export function EditorToolbar({ inTable, insert, block, formatTable, editTable, 
       {menu === "style" && <div className="wiki-format-menu" aria-label="Text styles">{[["Normal text", ""], ["Heading 1", "# "], ["Heading 2", "## "], ["Heading 3", "### "], ["Heading 4", "#### "]].map(([name, prefix]) => <button key={name} onMouseDown={e => e.preventDefault()} onClick={() => action(() => block(prefix))}>{name}</button>)}</div>}
     </div>
     <div className="wiki-format-group" data-format-group="emphasis">{button("bold", "Bold", () => insert("**", "**", "bold text"))}{button("italic", "Italic", () => insert("_", "_", "italic text"))}</div>
+    <div className="wiki-format-menu-anchor">
+      <button type="button" className="wiki-format-text" aria-label="Text color" title="Color selected text" aria-expanded={menu === "color"} onMouseDown={e => e.preventDefault()} onClick={() => setMenu(menu === "color" ? "" : "color")}>Text color<EditorIcon name="chevron" /></button>
+      {menu === "color" && <div className="wiki-format-menu wiki-color-menu" aria-label="Text color options">
+        <label>Choose text color<input type="color" value={textColor} onChange={e => setTextColor(e.target.value)} /></label>
+        <span className="wiki-color-value">{textColor}</span>
+        <button type="button" onMouseDown={e => e.preventDefault()} onClick={() => action(() => insert(`<span style="color:${textColor}">`, "</span>", "colored text"))}>Apply color</button>
+      </div>}
+    </div>
     <div className="wiki-format-menu-anchor wiki-desktop-format">
       <button type="button" className="wiki-format-text" aria-expanded={menu === "lists"} onMouseDown={e => e.preventDefault()} onClick={() => setMenu(menu === "lists" ? "" : "lists")}>Lists<EditorIcon name="chevron" /></button>
       {menu === "lists" && <div className="wiki-format-menu" aria-label="Lists">{[["Bulleted list","- "],["Numbered list","1. "],["Task list","- [ ] "]].map(([name,prefix]) => <button key={name} onMouseDown={e => e.preventDefault()} onClick={() => action(() => block(prefix))}>{name}</button>)}</div>}

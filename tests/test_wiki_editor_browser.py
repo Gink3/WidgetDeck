@@ -456,6 +456,51 @@ class WikiEditorBrowserTests(unittest.TestCase):
         self.assertEqual(tables.nth(1).locator('tbody').inner_text(), 'Unchanged')
         self.assertEqual(self.client.get('/tools/wiki/api/pages/scroll-test').get_json()['page']['content'], content)
 
+    def test_inline_text_colors_render_safely_and_survive_save_reload(self):
+        from playwright.sync_api import expect
+        content=('Plain <span style="color:#e57373">Rose text</span> and <span style="color:blue">Blue text</span>.\n\n'
+                 '<span style="color:rgb(12, 34, 56)">RGB text</span> <span style="color:hsl(120, 100%, 50%)">HSL text</span>\n\n'
+                 '| Task | State |\n| --- | --- |\n| <span style="color:royalblue">Blue cell</span> | [x] |\n\n'
+                 '<span style="position:fixed; color:red; background-image:url(/color-tracker); font-size:90px" onmouseover="window.colorInjected=true">Safe red</span>\n\n'
+                 '<span style="color:var(--custom)">Invalid color</span>\n\n'
+                 '`<span style="color:red">Code example</span>` and $x^2$.')
+        requests=[];self.page.on('request',lambda r:requests.append(r.url) if 'color-tracker' in r.url else None)
+        self.editor.fill(content);self.page.get_by_role('button',name='Preview',exact=True).click()
+        article=self.page.locator('#article-top')
+        for text,color in [('Rose text','rgb(229, 115, 115)'),('Blue text','rgb(0, 0, 255)'),('RGB text','rgb(12, 34, 56)'),('HSL text','rgb(0, 255, 0)'),('Blue cell','rgb(65, 105, 225)'),('Safe red','rgb(255, 0, 0)')]:
+            expect(article.get_by_text(text,exact=True)).to_have_css('color',color)
+        safe=article.get_by_text('Safe red',exact=True);expect(safe).to_have_css('position','static');expect(safe).to_have_css('background-image','none');safe.hover()
+        self.assertFalse(self.page.evaluate('Boolean(window.colorInjected)'))
+        self.assertIsNone(article.get_by_text('Invalid color',exact=True).get_attribute('style'))
+        expect(article.locator('table').get_by_role('checkbox')).to_be_checked();expect(article.locator('code')).to_contain_text('<span style="color:red">')
+        expect(article.locator('.katex')).to_be_visible();self.assertEqual(requests,[])
+        self.page.get_by_role('button',name='Save',exact=True).click();expect(self.page.get_by_role('button',name='Read',exact=True)).to_have_attribute('aria-pressed','true');self.page.reload()
+        expect(self.page.get_by_role('button',name='Read',exact=True)).to_have_attribute('aria-pressed','true')
+        expect(article.get_by_text('Rose text',exact=True)).to_be_visible()
+        expect(article.get_by_text('Rose text',exact=True)).to_have_css('color','rgb(229, 115, 115)')
+        self.page.screenshot(path='/tmp/wiki-colors-read.png',full_page=True)
+        self.assertEqual(self.client.get('/tools/wiki/api/pages/scroll-test').get_json()['page']['content'],content)
+
+    def test_text_color_picker_wraps_selection_on_desktop_and_phone(self):
+        from playwright.sync_api import expect
+        for width in (1440,390):
+            self.page.set_viewport_size({'width':width,'height':900})
+            if not self.editor.is_visible():self.page.get_by_role('button',name='Edit',exact=True).click()
+            self.editor.fill('Alpha bravo omega')
+            self.editor.evaluate('el=>{el.focus();el.setSelectionRange(6,11)}')
+            self.page.get_by_role('button',name='Text color',exact=True).click()
+            picker=self.page.get_by_label('Choose text color',exact=True)
+            picker.fill('#33aa88')
+            self.page.screenshot(path=f'/tmp/wiki-colors-picker-{width}.png',full_page=True)
+            self.page.get_by_role('button',name='Apply color',exact=True).click()
+            expect(self.editor).to_be_focused();expect(self.editor).to_have_value('Alpha <span style="color:#33aa88">bravo</span> omega')
+            self.page.get_by_role('button',name='Undo',exact=True).click();expect(self.editor).to_have_value('Alpha bravo omega')
+            self.page.get_by_role('button',name='Redo',exact=True).click();expect(self.editor).to_have_value('Alpha <span style="color:#33aa88">bravo</span> omega')
+            self.page.get_by_role('button',name='Preview',exact=True).click()
+            expect(self.page.locator('#article-top').get_by_text('bravo',exact=True)).to_have_css('color','rgb(51, 170, 136)')
+            self.assertLessEqual(self.page.evaluate('document.documentElement.scrollWidth'),width)
+            self.page.get_by_role('button',name='Save',exact=True).click();expect(self.page.get_by_role('button',name='Read',exact=True)).to_have_attribute('aria-pressed','true')
+
     def test_table_checkboxes_render_in_preview_and_saved_page_without_changing_source(self):
         from playwright.sync_api import expect
         content = ('| Task | State |\n| --- | --- |\n'

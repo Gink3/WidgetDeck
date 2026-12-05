@@ -5,6 +5,7 @@ import remarkGfm from "remark-gfm";
 import remarkTableCheckboxes from "./wiki-checkboxes.mjs";
 import rehypeRaw from "rehype-raw";
 import rehypeSanitize from "rehype-sanitize";
+import rehypeTextColors, { textColorSchema } from "./wiki-colors.mjs";
 import remarkMath from "remark-math";
 import rehypeKatex from "rehype-katex";
 import katex from "katex";
@@ -216,7 +217,7 @@ function Markdown({ content, pages, counts = {}, navigation = true }) {
   return (
     <ReactMarkdown
       remarkPlugins={[remarkGfm, remarkMath, remarkTableCheckboxes]}
-      rehypePlugins={[rehypeRaw, rehypeSanitize, [rehypeKatex, { trust: false, strict: "ignore" }]]}
+      rehypePlugins={[rehypeRaw, rehypeTextColors, [rehypeSanitize, textColorSchema], [rehypeKatex, { trust: false, strict: "ignore" }]]}
       components={{
         ...headings,
         table:ScrollableTable,
@@ -1541,7 +1542,7 @@ function Editor() {
         </div>
       </header>
       <div ref={resumeHost} className="wiki-resume-host" />
-          {<dialog ref={helpDialog} className="wiki-help-dialog" aria-label="Editing help"><h2>Editing help</h2><p>Use Insert for elements, macros and templates. Type [[ for pages, [@ for sources, or ::: for macros. Tap a suggestion to insert it. Enter also inserts a suggestion; Escape dismisses. Tab indents; Shift+Tab unindents. Use $…$ for inline math or $$ on separate lines for display math. Type a backslash inside an equation for LaTeX suggestions. In table cells, use [ ] for unchecked and [x] for checked boxes; these are read-only in the rendered page.</p><button type="button" autoFocus onClick={()=>helpDialog.current.close()}>Close help</button></dialog>}
+          {<dialog ref={helpDialog} className="wiki-help-dialog" aria-label="Editing help"><h2>Editing help</h2><p>Use Insert for elements, macros and templates. Type [[ for pages, [@ for sources, or ::: for macros. Tap a suggestion to insert it. Enter also inserts a suggestion; Escape dismisses. Tab indents; Shift+Tab unindents. Use $…$ for inline math or $$ on separate lines for display math. Type a backslash inside an equation for LaTeX suggestions. Use Text color to wrap selected text in a span, or write &lt;span style="color:#e57373"&gt;text&lt;/span&gt;. Named colors, hex, RGB and HSL colors are supported; other inline styles are ignored. In table cells, use [ ] for unchecked and [x] for checked boxes; these are read-only in the rendered page.</p><button type="button" autoFocus onClick={()=>helpDialog.current.close()}>Close help</button></dialog>}
       {error && (
         <div className="wiki-message" role="alert">
           {error} <button onClick={save}>Retry save</button>

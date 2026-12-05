@@ -43,3 +43,23 @@ change its state. Rendered checkboxes are read-only, like existing task-list
 checkboxes; previewing, reading and sorting do not rewrite the stored Markdown.
 Code spans and escaped markers such as `\[ ]` remain literal text. Standard tables
 without outer pipes are supported too.
+
+Inline text colors use standard HTML spans:
+
+```html
+<span style="color:#e57373">Important text</span>
+<span style="color:royalblue">A named color</span>
+```
+
+Select text, choose **Text color** in the formatting toolbar, pick a color, and
+choose **Apply color** to insert the tags automatically. With no selection, it
+inserts a “colored text” placeholder. Edit or remove the span tags to change or
+remove the color. Colors work in preview, saved pages and table cells; the saved
+Markdown retains the original HTML.
+
+Supported values are CSS named colors, 3/4/6/8-digit hex, and comma-separated
+`rgb()`, `rgba()`, `hsl()` or `hsla()` values. RGB channels must be 0–255 or all
+percentages; HSL saturation/lightness use percentages. Alpha values use 0–1 or
+percentages. Only `color` on `span` is retained; other inline CSS, CSS variables,
+URLs and executable attributes remain filtered. Code spans and fenced code are
+literal examples and are not colored by their HTML content.
