@@ -57,6 +57,22 @@ class WikiEditorBrowserTests(unittest.TestCase):
         self.editor = self.page.get_by_role('textbox', name='Article Markdown')
         self.editor.wait_for()
 
+    def test_widgets_share_a_continuous_viewport_gradient(self):
+        for route in ('/tools/wiki/','/tools/wiki/scroll-test','/tools/kanban'):
+            response=self.page.goto(self.base+route)
+            self.assertEqual(response.status,200)
+            for width in (390,1440):
+                self.page.set_viewport_size({'width':width,'height':1000})
+                self.page.evaluate('window.scrollTo(0,document.body.scrollHeight)')
+                styles=self.page.evaluate("""()=>({background:getComputedStyle(document.body).backgroundImage,
+                    attachment:getComputedStyle(document.body).backgroundAttachment,
+                    height:document.body.getBoundingClientRect().height,
+                    dashboard:[...document.querySelectorAll('.dashboard')].map(e=>getComputedStyle(e).backgroundColor)})""")
+                self.assertIn('linear-gradient',styles['background'])
+                self.assertEqual(styles['attachment'],'fixed')
+                self.assertGreaterEqual(styles['height'],1000)
+                self.assertTrue(all(color=='rgba(0, 0, 0, 0)' for color in styles['dashboard']))
+
     def upload(self, captioned=False):
         data = BytesIO()
         Image.new('RGB', (4, 4)).save(data, format='PNG')
