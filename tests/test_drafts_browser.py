@@ -38,6 +38,26 @@ class DraftRecoveryBrowserTests(unittest.TestCase):
           document.querySelector('#text').addEventListener('input',()=>recovery.changed());
         }''',revision)
 
+    def test_http_lan_uuid_fallback_preserves_recovery_and_independent_tabs(self):
+        from playwright.sync_api import sync_playwright,expect
+        import os
+        with sync_playwright() as pw:
+            browser=pw.chromium.launch(**({'executable_path':os.environ['WIKI_TEST_CHROMIUM']} if os.environ.get('WIKI_TEST_CHROMIUM') else {}))
+            context=browser.new_context();context.add_init_script("Object.defineProperty(Crypto.prototype,'randomUUID',{value:undefined,configurable:true})")
+            page=context.new_page();errors=[];page.on('pageerror',lambda error:errors.append(str(error)))
+            self.editor(page);page.locator('#text').fill('Keep the LAN draft');page.evaluate('recovery.capture()')
+            first=page.evaluate("Object.keys(localStorage).filter(k=>k.startsWith('widgetdeck.draft.v1.A.'))")
+            self.assertEqual(len(first),1)
+            nonce=page.evaluate('recovery.receipt()');self.assertRegex(nonce,r'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$')
+            self.editor(page);page.locator('.draft-recovery>summary').click();page.get_by_role('button',name='Restore draft',exact=True).click()
+            expect(page.locator('#text')).to_have_value('Keep the LAN draft')
+            other=context.new_page();self.editor(other);other.locator('#text').fill('Independent LAN draft');other.evaluate('recovery.capture()')
+            keys=page.evaluate("Object.keys(localStorage).filter(k=>k.startsWith('widgetdeck.draft.v1.A.'))")
+            self.assertGreater(len(set(keys)),1)
+            page.evaluate('recovery.clear()')
+            self.assertTrue(other.evaluate("Object.values(localStorage).some(raw=>raw.includes('Independent LAN draft'))"))
+            self.assertEqual(errors,[]);browser.close()
+
     def test_relaunch_restore_changed_base_and_independent_tabs(self):
         from playwright.sync_api import sync_playwright,expect
         with sync_playwright() as pw:

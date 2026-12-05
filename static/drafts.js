@@ -10,7 +10,16 @@
   let active = true;
   // A duplicated tab may inherit sessionStorage; each loaded editor needs its
   // own slot so concurrent copies cannot silently replace one another.
-  const tab = crypto.randomUUID();
+  // HTTP LAN origins lack randomUUID even when getRandomValues is available.
+  // Keep UUID-shaped recovery identities without depending on a secure context.
+  const newId = () => {
+    if (typeof crypto.randomUUID === 'function') return crypto.randomUUID();
+    const bytes = crypto.getRandomValues(new Uint8Array(16));
+    bytes[6] = (bytes[6] & 15) | 64; bytes[8] = (bytes[8] & 63) | 128;
+    const hex = Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
+    return [hex.slice(0,8),hex.slice(8,12),hex.slice(12,16),hex.slice(16,20),hex.slice(20)].join('-');
+  };
+  const tab = newId();
   const same = (a,b) => JSON.stringify(a) === JSON.stringify(b);
   const ownedKeys = () => Array.from({length:localStorage.length}, (_,i) => localStorage.key(i)).filter(key => key?.startsWith(prefix));
   function records() {
@@ -62,7 +71,7 @@
           catch (_) { throw new Error('This recovery copy is damaged. Its original bytes have been retained.'); }
           if (previous.savedAt > Date.now()-ttl && same(previous.value,value) && same(previous.base,currentBase)) return;
         }
-        const raw = JSON.stringify({owner, resource:identity, base:currentBase, value, savedAt:Date.now(),version:crypto.randomUUID()});
+        const raw = JSON.stringify({owner, resource:identity, base:currentBase, value, savedAt:Date.now(),version:newId()});
         if (raw.length * 2 > maxRecord) throw new Error('This draft exceeds the recovery limit. Save it to your account or copy it before leaving.');
         records(); // Prune only expired valid records; retain malformed bytes.
         const others = ownedKeys().filter(existing => existing !== key);
@@ -94,7 +103,7 @@
       const keys=Array.from({length:sessionStorage.length},(_,i)=>sessionStorage.key(i)).filter(existing=>existing?.startsWith(receiptPrefix));
       keys.forEach(existing=>{try{if(JSON.parse(sessionStorage.getItem(existing)).createdAt<Date.now()-86400000)sessionStorage.removeItem(existing);}catch(_){}});
       if(keys.filter(existing=>sessionStorage.getItem(existing)!==null).length>=20)throw new Error('Too many pending form receipts.');
-      const nonce=crypto.randomUUID();
+      const nonce=newId();
       const draftKeys=[key,restoredKey].filter(Boolean);
       const versions=Object.fromEntries(draftKeys.map(existing=>[existing,JSON.parse(localStorage.getItem(existing))?.version??null]));
       sessionStorage.setItem(receiptPrefix+nonce,JSON.stringify({resource:identity,keys:draftKeys,versions,createdAt:Date.now()}));

@@ -99,6 +99,19 @@ class WikiEditorBrowserTests(unittest.TestCase):
         expect(toolbar.get_by_role('button', name='Read', exact=True)).to_have_attribute('aria-pressed', 'true')
         expect(self.page.locator('#article-top')).to_contain_text('Line 0: article content')
 
+    def test_library_and_editor_render_without_secure_context_uuid(self):
+        from playwright.sync_api import expect
+        errors=[];self.page.on('pageerror',lambda error:errors.append(str(error)))
+        self.page.add_init_script("Object.defineProperty(Crypto.prototype,'randomUUID',{value:undefined,configurable:true})")
+        self.page.goto(self.base+'/tools/wiki')
+        expect(self.page.get_by_role('button',name='New page',exact=True)).to_be_visible()
+        expect(self.page.locator('.wiki-page-card').get_by_role('heading',name='Scroll test',exact=True)).to_be_visible()
+        self.page.goto(self.base+'/tools/wiki/scroll-test?edit=1')
+        expect(self.editor).to_be_visible();self.editor.fill('HTTP LAN draft remains editable.')
+        self.page.get_by_role('button',name='Save',exact=True).click()
+        expect(self.page.locator('#article-top')).to_contain_text('HTTP LAN draft remains editable.')
+        self.assertEqual(errors,[])
+
     def test_library_entry_and_local_draft_return(self):
         from playwright.sync_api import expect
         self.page.route('**/api/pages/scroll-test', lambda route: route.fulfill(
