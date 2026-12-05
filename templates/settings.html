@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 {% block title %}Settings · WidgetDeck{% endblock %}
-{% block head %}<link rel="stylesheet" href="{{ url_for('static',filename='settings.css') }}">{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static',filename='account-settings.css') }}">{% endblock %}
 {% block body %}
 <main class="dashboard settings-page">
   <div class="settings-heading"><div><h1>Settings</h1><p class="muted">Manage your account, workspace and integrations.</p></div></div>
@@ -53,6 +53,6 @@
   </section>
   {% endif %}
 </main>
-<script src="{{ url_for('static',filename='settings.js') }}" defer></script>
+<script src="{{ url_for('static',filename='account-settings.js') }}" defer></script>
 <script src="{{ url_for('static', filename='api-keys.js') }}" defer></script>
 {% endblock %}
