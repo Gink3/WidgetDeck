@@ -1,1 +1,58 @@
-{% extends 'base.html' %}{% block body %}<main class="dashboard"><p class="eyebrow">PREFERENCES</p><h1>Settings</h1>{% if pwa_release is defined %}<p><a href="{{ url_for('pwa_install') }}">Install WidgetDeck on your iPhone</a></p>{% endif %}{% if mail_administrator %}<p><a href="{{ url_for('mail_admin.index') }}">Email administration</a></p>{% endif %}{% include 'utility_categories.html' %}{% for template in widget_settings %}{% include template %}{% endfor %}<section class="panel"><h2>API keys</h2><p>Keys access your account only. Choose which services each integration may use. Read and write access also allows deletion where the service supports it.</p><form id="api-key-form" class="stack"><label>Key name<input name="name" required maxlength="80" placeholder="WidgetDeck task reader"></label><fieldset><legend>Service permissions</legend><div id="api-key-services" class="stack"></div></fieldset><div><button class="primary" type="submit">Create API key</button></div></form><p id="api-key-status" role="status"></p><div id="api-key-secret" hidden><p>Copy this key now. It will not be shown again. Store it in your private environment file.</p><label>New API key<input id="api-key-token" readonly autocomplete="off" spellcheck="false"></label><button type="button" id="api-key-dismiss">I have saved the key</button></div><div id="api-key-list" class="stack"></div><p class="muted">Send keys using the Authorization: Bearer header. Account settings and key management require a browser login. Services without an API are not listed.</p></section></main><script src="{{ url_for('static', filename='api-keys.js') }}" defer></script>{% endblock %}
+{% extends 'base.html' %}
+{% block title %}Settings · WidgetDeck{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static',filename='settings.css') }}">{% endblock %}
+{% block body %}
+<main class="dashboard settings-page">
+  <div class="settings-heading"><div><h1>Settings</h1><p class="muted">Manage your account, workspace and integrations.</p></div></div>
+  <nav class="settings-tabs" aria-label="Settings sections">
+    <a href="#account" data-settings-tab="account">Account</a>
+    <a href="#utilities" data-settings-tab="utilities">Utilities</a>
+    <a href="#widgets" data-settings-tab="widgets">Widgets</a>
+    <a href="#api-keys" data-settings-tab="api-keys">API keys</a>
+    {% if mail_administrator %}<a href="#users" data-settings-tab="users">Users</a>{% endif %}
+  </nav>
+  <section id="settings-account" data-settings-panel="account" aria-labelledby="settings-account-title">
+    <section class="panel"><h2 id="settings-account-title">Your account</h2>
+      <dl class="settings-account-details"><dt>Username</dt><dd>{{ account_user['username'] }}</dd><dt>Role</dt><dd>{{ 'Admin' if mail_administrator else 'Normal user' }}</dd></dl>
+      <p class="muted">Your pages, notes, games and preferences belong to your account. Admins manage users and deployment services; this does not give them access to another account’s private widget data.</p>
+    </section>
+    <section class="panel"><h2>Application</h2><div class="settings-links">
+      {% if pwa_release is defined %}<a href="{{ url_for('pwa_install') }}">Install WidgetDeck</a>{% endif %}
+      <a href="{{ url_for('home') }}">Open WidgetDeck</a>
+      {% if mail_administrator %}<a href="{{ url_for('mail_admin.index') }}">Email administration</a>{% endif %}
+    </div></section>
+  </section>
+  <section id="settings-utilities" data-settings-panel="utilities" aria-label="Utility settings">{% include 'utility_categories.html' %}</section>
+  <section id="settings-widgets" data-settings-panel="widgets" aria-label="Widget settings">
+    <div class="settings-section-heading"><h2>Widget preferences</h2><p class="muted">Preferences supplied by your installed widgets.</p></div>
+    {% for template in widget_settings %}{% include template %}{% else %}<section class="panel"><p>No additional widget preferences are available.</p></section>{% endfor %}
+  </section>
+  <section id="settings-api-keys" data-settings-panel="api-keys" aria-label="API key settings">
+<section class="panel"><h2>API keys</h2><p>Keys access your account only. Choose which services each integration may use. Read and write access also allows deletion where the service supports it.</p><form id="api-key-form" class="stack"><label>Key name<input name="name" required maxlength="80" placeholder="WidgetDeck task reader"></label><fieldset><legend>Service permissions</legend><div id="api-key-services" class="stack"></div></fieldset><div><button class="primary" type="submit">Create API key</button></div></form><p id="api-key-status" role="status"></p><div id="api-key-secret" hidden><p>Copy this key now. It will not be shown again. Store it in your private environment file.</p><label>New API key<input id="api-key-token" readonly autocomplete="off" spellcheck="false"></label><button type="button" id="api-key-dismiss">I have saved the key</button></div><div id="api-key-list" class="stack"></div><p class="muted">Send keys using the Authorization: Bearer header. Account settings and key management require a browser login. Services without an API are not listed.</p></section>
+  </section>
+  {% if mail_administrator %}
+  <section id="settings-users" data-settings-panel="users" aria-labelledby="settings-users-title" data-user-admin data-csrf="{{ auth_csrf_token() }}">
+    <section class="panel">
+      <div class="settings-section-heading settings-action-bar"><div><h2 id="settings-users-title">Users</h2><p class="muted">Create accounts and manage access to administration.</p></div><button type="button" class="primary" data-new-user>Create user</button></div>
+      <p>Normal users manage their own workspace. Admins can also manage users and email services.</p>
+      <p class="muted">Your own admin role cannot be changed here. At least one administrator must remain.</p>
+      <p data-users-status role="status" aria-live="polite">Loading users…</p>
+      <button type="button" data-users-reload hidden>Reload users</button>
+      <div class="settings-users-list" data-users-list></div>
+    </section>
+    <dialog class="settings-user-dialog" data-user-dialog aria-labelledby="settings-new-user-title">
+      <form class="stack" data-user-form>
+        <h2 id="settings-new-user-title">Create user</h2>
+        <div><label for="settings-new-username">Username</label><input id="settings-new-username" name="username" required minlength="3" maxlength="40" autocomplete="off" spellcheck="false" aria-describedby="settings-username-help"><small id="settings-username-help">3–40 letters, numbers, hyphens or underscores.</small></div>
+        <div><label for="settings-new-password">Password</label><input id="settings-new-password" name="password" type="password" required minlength="10" maxlength="1024" autocomplete="new-password" aria-describedby="settings-password-help"><small id="settings-password-help">At least 10 characters. Share it privately with the new user.</small></div>
+        <label>Role<select name="role"><option value="user">Normal user</option><option value="admin">Admin</option></select></label>
+        <p data-user-form-status role="status" aria-live="polite"></p>
+        <div class="settings-dialog-actions"><button type="button" data-user-cancel>Cancel</button><button type="submit" class="primary">Create user</button></div>
+      </form>
+    </dialog>
+  </section>
+  {% endif %}
+</main>
+<script src="{{ url_for('static',filename='settings.js') }}" defer></script>
+<script src="{{ url_for('static', filename='api-keys.js') }}" defer></script>
+{% endblock %}

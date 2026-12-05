@@ -65,6 +65,8 @@ def init_auth(app):
 
     from dashboard.api_keys import init_api_keys
     init_api_keys(app)
+    from dashboard.user_admin import routes as user_admin_routes
+    app.register_blueprint(user_admin_routes)
 
 
 def bootstrap_admin(app):
