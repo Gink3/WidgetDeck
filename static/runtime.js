@@ -28,7 +28,8 @@
   }
   function saveState(quiet = false) {
     clearTimeout(feedbackTimer);
-    const message = state.saving ? 'Saving…' : state.failures.size
+    const errorsOnly = Boolean(document.querySelector('[data-save-feedback="errors-only"]'));
+    const message = state.saving && !(errorsOnly && state.failures.size) ? 'Saving…' : state.failures.size
       ? 'Some changes were not saved. Review this tool’s message before retrying.'
       : state.accepted ? 'Request accepted. Check this tool for completion.' : 'Saved';
     feedback.textContent = message;
@@ -36,7 +37,8 @@
     // Keep global failures and asynchronous acceptance visible.
     feedback.hidden = (quiet && !state.saving || Boolean(document.querySelector('#wiki-root[data-page="editor"], [data-save-feedback="inline"]')))
       && !state.failures.size && !state.accepted;
-    feedback.dataset.state = state.saving ? 'saving' : state.failures.size ? 'failed' : state.accepted ? 'accepted' : 'saved';
+    if (errorsOnly) feedback.hidden = !state.failures.size;
+    feedback.dataset.state = errorsOnly && state.failures.size ? 'failed' : state.saving ? 'saving' : state.failures.size ? 'failed' : state.accepted ? 'accepted' : 'saved';
     window.dispatchEvent(new CustomEvent('widgetdeck:save-state', {
       detail: { state: feedback.dataset.state, message, pending: state.saving }
     }));

@@ -302,3 +302,30 @@ class RuntimeBrowserTests(unittest.TestCase):
             saved=self.client.get('/api/tools/wordle/game').json['game']
             self.assertEqual(saved['guesses'][0]['word'],'crane');self.assertEqual(saved['revision'],game['revision']+1)
             browser.close()
+
+    def test_errors_only_feedback_hides_success_and_acceptance_but_keeps_failures(self):
+        import os
+        from playwright.sync_api import sync_playwright, expect
+        with sync_playwright() as pw:
+            executable = os.environ.get('WORKSPACE_TEST_CHROMIUM')
+            browser = pw.chromium.launch(**({'executable_path': executable} if executable else {}))
+            context = self.context(browser)
+            page = context.new_page()
+            page.goto(self.base + '/')
+            page.wait_for_function('window.WidgetDeckRuntime?.state.reachable === true')
+            page.evaluate("document.querySelector('main').dataset.saveFeedback='errors-only'")
+            def write():
+                return page.evaluate("fetch('/api/pwa-test/errors-only', {method:'POST'}).then(r=>r.status)")
+            self.assertEqual(write(), 200)
+            expect(page.locator('#pwa-save-feedback')).to_be_hidden()
+            self.probe_status['errors-only'] = 503
+            self.assertEqual(write(), 503)
+            expect(page.locator('#pwa-save-feedback')).to_be_visible()
+            expect(page.locator('#pwa-save-feedback')).to_have_attribute('data-state', 'failed')
+            self.probe_status['errors-only'] = 200
+            self.assertEqual(write(), 200)
+            expect(page.locator('#pwa-save-feedback')).to_be_hidden()
+            self.probe_status['errors-only'] = 202
+            self.assertEqual(write(), 202)
+            expect(page.locator('#pwa-save-feedback')).to_be_hidden()
+            browser.close()
