@@ -61,6 +61,9 @@ class WikiEditorBrowserTests(unittest.TestCase):
         for route in ('/tools/wiki/','/tools/wiki/scroll-test','/tools/kanban'):
             response=self.page.goto(self.base+route)
             self.assertEqual(response.status,200)
+            # Widget styles load before the shared workspace stylesheet and may
+            # target body:has(.widget-shell), as the character creator does.
+            self.page.evaluate("""()=>{const style=document.createElement('style');style.textContent='body:has(main){background:var(--paper)}';document.head.prepend(style)}""")
             for width in (390,1440):
                 self.page.set_viewport_size({'width':width,'height':1000})
                 self.page.evaluate('window.scrollTo(0,document.body.scrollHeight)')

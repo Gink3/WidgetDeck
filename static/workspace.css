@@ -25,7 +25,7 @@ body .primary,body .dashboard .primary,body dialog .primary,body .zk-page .prima
 /* One continuous viewport backdrop shared by every widget. */
 :root{--workspace-background:linear-gradient(180deg,#24172f 0%,#191320 55%,#110e18 100%)}
 html{min-height:100%;background:#110e18}
-body{min-height:100vh;background:var(--workspace-background);background-attachment:fixed}
+body,body[data-owner]{min-height:100vh;background:var(--workspace-background);background-attachment:fixed}
 .dashboard{background:transparent}
 
 .remember-login{display:flex;align-items:center;gap:10px;font-weight:normal}.remember-login input{width:20px;height:20px;flex:none}.remember-login{min-height:44px}
