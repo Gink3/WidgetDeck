@@ -1,5 +1,6 @@
 import json
 import math
+import re
 import uuid
 
 from flask import current_app
@@ -180,7 +181,9 @@ def validate_document(payload, create=False):
         raw_nodes = [_new_root(payload.get("name"))]
     if not isinstance(raw_nodes, list) or len(raw_nodes) > 1000:
         raise ValueError("A map needs between 1 and 1,000 nodes.")
-    nodes = [_node(item) for item in raw_nodes]
+    settings = payload.get("settings") if isinstance(payload.get("settings"), dict) else {}
+    allowed_types = _map_types(settings)
+    nodes = [_node(item, allowed_types) for item in raw_nodes]
     node_ids = {node["id"] for node in nodes}
     if len(node_ids) != len(nodes):
         raise ValueError("Node ids must be unique.")
@@ -195,10 +198,31 @@ def validate_document(payload, create=False):
     if not isinstance(viewport, dict) or not all(_number(viewport.get(key, 0)) for key in ("x", "y", "zoom")):
         raise ValueError("Viewport values must be numbers.")
     name = str(payload.get("name") or "Untitled mind map").strip()[:120]
-    return {"name": name or "Untitled mind map", "description": str(payload.get("description") or "")[:1000], "viewport": {"x": float(viewport.get("x", 0)), "y": float(viewport.get("y", 0)), "zoom": max(.05, min(4, float(viewport.get("zoom", 1))))}, "layout_mode": str(payload.get("layout_mode") or "freeform") if payload.get("layout_mode") in {"freeform", "mindmap", "radial"} else "freeform", "settings": payload.get("settings") if isinstance(payload.get("settings"), dict) else {}, "nodes": nodes, "edges": edges}
+    return {"name": name or "Untitled mind map", "description": str(payload.get("description") or "")[:1000], "viewport": {"x": float(viewport.get("x", 0)), "y": float(viewport.get("y", 0)), "zoom": max(.05, min(4, float(viewport.get("zoom", 1))))}, "layout_mode": str(payload.get("layout_mode") or "freeform") if payload.get("layout_mode") in {"freeform", "mindmap", "radial"} else "freeform", "settings": settings, "nodes": nodes, "edges": edges}
 
 
-def _node(raw):
+def _map_types(settings):
+    allowed = NODE_TYPES.copy()
+    names = NODE_TYPES.copy()
+    definitions = settings.get("node_types", [])
+    if not isinstance(definitions, list):
+        raise ValueError("Node types must be a list.")
+    for item in definitions:
+        if not isinstance(item, dict):
+            raise ValueError("Invalid node type.")
+        key, name, color = (item.get(field) for field in ("id", "name", "color"))
+        if not isinstance(key, str) or not re.fullmatch(r"custom-[a-zA-Z0-9_-]{1,64}", key) or key in allowed:
+            raise ValueError("Each custom node type needs a unique id.")
+        if not isinstance(name, str) or not 1 <= len(name.strip()) <= 40 or name.strip().lower() in names:
+            raise ValueError("Choose a unique node type name of up to 40 characters.")
+        if not isinstance(color, str) or not re.fullmatch(r"#[0-9a-fA-F]{6}", color):
+            raise ValueError("Choose a valid node type color.")
+        allowed.add(key)
+        names.add(name.strip().lower())
+    return allowed
+
+
+def _node(raw, allowed_types=NODE_TYPES):
     if not isinstance(raw, dict) or not raw.get("id"):
         raise ValueError("Every node needs an id.")
     try:
@@ -208,7 +232,7 @@ def _node(raw):
     if not all(_number(value) for value in numeric.values()):
         raise ValueError("Node coordinates must be numbers.")
     node_type = str(raw.get("type") or "topic")
-    if node_type not in NODE_TYPES:
+    if node_type not in allowed_types:
         node_type = "topic"
     return {"id": str(raw["id"]), "title": str(raw.get("title") or "New idea")[:300], "description": str(raw.get("description") or "")[:10000], **numeric, "type": node_type, "collapsed": bool(raw.get("collapsed")), "metadata": raw.get("metadata") if isinstance(raw.get("metadata"), dict) else {}, "style_override": raw.get("style_override") if isinstance(raw.get("style_override"), dict) else {}}
 

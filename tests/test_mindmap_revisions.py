@@ -53,3 +53,21 @@ class MindMapRevisionTests(unittest.TestCase):
         cyclic=[*edges,{'id':'cycle-link','source_id':nodes[-1]['id'],'target_id':nodes[0]['id'],'kind':'hierarchy','directed':True}]
         self.assertEqual(self.client.put(url,json={'nodes':nodes,'edges':cyclic}).status_code,400)
         self.assertEqual(len(self.client.get(url).json['map']['edges']),999)
+
+    def test_node_types_belong_to_one_map_and_copy_with_it(self):
+        definition = dict(id='custom-1', name='Decision', color='#36c284')
+        node = dict(self.payload['nodes'][0], type='custom-1', style_override={'accent':'#ddddff'})
+        payload = dict(self.payload, nodes=[node], settings={'node_types':[definition], 'grid':True})
+        self.assertEqual(self.client.put(self.url, json=payload).status_code, 200)
+        exported = self.client.get(self.url+'/export').json
+        self.assertEqual(exported['settings'], payload['settings'])
+        self.assertEqual(exported['nodes'][0]['style_override'], node['style_override'])
+        copy = self.client.post(self.url+'/duplicate').json['map']
+        self.assertEqual(copy['nodes'][0]['type'], definition['id'])
+        self.assertEqual(copy['settings'], payload['settings'])
+        self.assertEqual(models.validate_document({'nodes':[node]})['nodes'][0]['type'], 'topic')
+        for invalid in [dict(definition, name=' Idea '), dict(definition, color='bad'),
+                        dict(definition, id='topic'), dict(definition, name=' ')]:
+            payload['settings']['node_types'] = [invalid]
+            self.assertEqual(self.client.put(self.url, json=payload).status_code, 400)
+        self.assertEqual(self.client.get(self.url).json['map'], exported)

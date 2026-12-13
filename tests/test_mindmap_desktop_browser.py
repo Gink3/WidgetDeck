@@ -35,6 +35,12 @@ class MindMapDesktopTests(unittest.TestCase):
     def test_mouse_selection_and_pan(self):
         page = self.page
         nodes = page.locator('.mind-node')
+        # Wait until React Flow has fitted all three nodes before using pixel coordinates.
+        page.wait_for_function('''() => {
+            const node = document.querySelector('.mind-node').getBoundingClientRect();
+            const pane = document.querySelector('.react-flow__pane').getBoundingClientRect();
+            return node.left > pane.left + 20 && node.top > pane.top + 100;
+        }''')
         first, second = [nodes.nth(i).bounding_box() for i in range(2)]
         x, y = first['x'] - 15, first['y'] - 25
         page.mouse.move(x, y)
@@ -52,3 +58,40 @@ class MindMapDesktopTests(unittest.TestCase):
         self.assertAlmostEqual(first['x'] + 80, nodes.first.bounding_box()['x'], delta=2)
         self.assertAlmostEqual(first['y'] + 40, nodes.first.bounding_box()['y'], delta=2)
         expect(page.locator('.mind-node.selected')).to_have_count(2)
+
+    def test_custom_type_and_colors(self):
+        from playwright.sync_api import expect
+        page = self.page
+        nodes = page.locator('.mind-node')
+        for index, color in enumerate(['rgb(168, 117, 255)', 'rgb(135, 206, 250)', 'rgb(255, 100, 100)']):
+            expect(nodes.nth(index)).to_have_css('border-top-color', color)
+        nodes.first.click()
+        page.get_by_role('button', name='+ New node type').click()
+        name = page.get_by_label('Type name', exact=True)
+        name.fill(' IDEA ')
+        create = page.get_by_role('button', name='Create and apply')
+        expect(create).to_be_disabled()
+        name.fill('Decision')
+        page.get_by_label('Type color').fill('#23ba77')
+        create.click()
+        expect(nodes.first.locator('.node-kind')).to_have_text('Decision')
+        nodes.nth(1).click()
+        page.get_by_role('combobox', name='Type', exact=True).select_option(label='Decision')
+        expect(nodes.nth(1)).to_have_css('border-top-color', 'rgb(35, 186, 119)')
+        page.get_by_label('Accent color').fill('#ffcc33')
+        expect(nodes.nth(1)).to_have_css('border-top-color', 'rgb(255, 204, 51)')
+        page.get_by_role('button', name='Use type color').click()
+        expect(nodes.nth(1)).to_have_css('border-top-color', 'rgb(35, 186, 119)')
+        expect(page.locator('.save-status')).to_have_text('Saved')
+        page.reload()
+        expect(page.locator('.node-kind').filter(has_text='Decision')).to_have_count(2)
+        page.locator('.editor-toolbar .workspace-more > summary').click()
+        with page.expect_download() as download:
+            page.get_by_role('button', name='SVG', exact=True).click()
+        svg = download.value.path().read_text()
+        self.assertIn('DECISION', svg)
+        self.assertIn('stroke="#23ba77"', svg)
+        other = page.request.post(self.base + '/tools/mindmaps/api/maps', data={'name': 'Other'}).json()['map']
+        page.goto(self.base + '/tools/mindmaps/' + other['id'])
+        nodes.first.click()
+        expect(page.locator('.node-detail option')).to_have_count(6)
