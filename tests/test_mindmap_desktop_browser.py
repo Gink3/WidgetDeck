@@ -144,3 +144,21 @@ class MindMapDesktopTests(unittest.TestCase):
         parent, link = graph['edges']
         self.assertEqual(parent['target_id'], link['target_id'])
         self.assertTrue(link['directed'])
+
+    def test_toolbar_add_node_stays_available_and_does_not_link_selection(self):
+        from playwright.sync_api import expect
+        page = self.page
+        add = page.locator('.editor-toolbar').get_by_role('button', name='Add node', exact=True)
+        expect(add).to_be_visible()
+        page.locator('.mind-node').first.click()
+        expect(page.locator('.node-detail')).to_be_visible()
+        expect(page.get_by_role('button', name='Add node', exact=True)).to_have_count(1)
+        add.click()
+        add.click()
+        new_nodes = page.locator('.mind-node').filter(has_text='New idea')
+        expect(new_nodes).to_have_count(2)
+        self.assertNotEqual(new_nodes.first.bounding_box()['y'], new_nodes.last.bounding_box()['y'])
+        expect(page.locator('.save-status')).to_have_text('Saved')
+        graph = page.request.get(self.base + '/tools/mindmaps/api/maps/' + self.map_id).json()['map']
+        self.assertEqual(len(graph['nodes']), 5)
+        self.assertEqual(graph['edges'], [])
