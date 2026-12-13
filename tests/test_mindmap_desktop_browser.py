@@ -95,3 +95,33 @@ class MindMapDesktopTests(unittest.TestCase):
         page.goto(self.base + '/tools/mindmaps/' + other['id'])
         nodes.first.click()
         expect(page.locator('.node-detail option')).to_have_count(6)
+
+    def test_only_branches_have_an_inset_collapse_button(self):
+        from playwright.sync_api import expect
+        page = self.page
+        expect(page.locator('.node-collapse')).to_have_count(0)
+        url = self.base + '/tools/mindmaps/api/maps/' + self.map_id
+        graph = page.request.get(url).json()['map']
+        first, second, third = graph['nodes']
+        graph['edges'] = [
+            dict(id=secrets.token_hex(8), source_id=first['id'], target_id=second['id'], kind='hierarchy'),
+            dict(id=secrets.token_hex(8), source_id=third['id'], target_id=first['id'], kind='relation'),
+        ]
+        self.assertEqual(page.request.put(url, data=graph).status, 200)
+        page.reload()
+        button = page.get_by_role('button', name='Collapse branch', exact=True)
+        expect(page.locator('.node-collapse')).to_have_count(1)
+        expect(button).to_be_visible()
+        self.assertTrue(button.evaluate("""el => {
+            const node = el.closest('.mind-node').getBoundingClientRect();
+            const box = el.getBoundingClientRect();
+            const icon = el.querySelector('svg').getBoundingClientRect();
+            return box.left > node.left && box.right < node.right &&
+                box.top > node.top && box.bottom < node.bottom &&
+                Math.abs(icon.left + icon.right - box.left - box.right) < 1 &&
+                Math.abs(icon.top + icon.bottom - box.top - box.bottom) < 1;
+        }"""))
+        button.click()
+        expect(page.locator('.mind-node')).to_have_count(2)
+        page.get_by_role('button', name='Expand branch', exact=True).click()
+        expect(page.locator('.mind-node')).to_have_count(3)
