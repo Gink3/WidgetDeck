@@ -71,3 +71,19 @@ class MindMapRevisionTests(unittest.TestCase):
             payload['settings']['node_types'] = [invalid]
             self.assertEqual(self.client.put(self.url, json=payload).status_code, 400)
         self.assertEqual(self.client.get(self.url).json['map'], exported)
+
+    def test_reimport_keeps_types_and_links_without_replacing_original(self):
+        payload = dict(self.payload, settings={'node_types': [
+            dict(id='custom-1', name='Decision', color='#36c284')]},
+            nodes=[*self.payload['nodes'], dict(id='child', type='custom-1')],
+            edges=[dict(id='edge', source_id='original-node', target_id='child')])
+        self.assertEqual(self.client.put(self.url, json=payload).status_code, 200)
+        exported = self.client.get(self.url+'/export').json
+        result = self.client.post('/tools/mindmaps/api/maps/import', json={'map':exported})
+        self.assertEqual(result.status_code, 201)
+        imported = result.json['map']
+        self.assertEqual(imported['settings'], exported['settings'])
+        linked = {node['id']:node for node in imported['nodes']}
+        self.assertEqual(linked[imported['edges'][0]['target_id']]['type'], 'custom-1')
+        self.assertEqual(linked[imported['edges'][0]['source_id']]['title'], 'Keep me')
+        self.assertEqual(self.client.get(self.url).json['map'], exported)

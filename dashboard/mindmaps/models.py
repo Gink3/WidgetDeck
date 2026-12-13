@@ -80,8 +80,10 @@ def document(row):
     return {**summary(row), "viewport": _loads(row["viewport"], {"x": 0, "y": 0, "zoom": 1}), "settings": _loads(row["settings"], {}), "nodes": nodes, "edges": edges}
 
 
-def create(payload):
+def create(payload, *, importing=False):
     data = validate_document(payload, create=True)
+    if importing and _graph_ids_in_use(data):
+        _assign_graph_ids(data)
     identifier = str(uuid.uuid4())
     now = timestamp()
     db().execute("INSERT INTO mind_maps(id,user_id,name,description,viewport,layout_mode,settings,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?)", (
@@ -138,6 +140,24 @@ def duplicate(map_id):
         return None
     payload = document(source)
     payload["name"] = f"{payload['name']} copy"
+    _assign_graph_ids(payload)
+    return create(payload)
+
+
+def _graph_ids_in_use(data):
+    # IDs are global primary keys. Keep original IDs for non-conflicting files.
+    for kind in ("nodes", "edges"):
+        ids = [item["id"] for item in data[kind]]
+        for start in range(0, len(ids), 500):
+            batch = ids[start:start + 500]
+            placeholders = ",".join("?" for _ in batch)
+            query = f"SELECT 1 FROM mind_map_{kind} WHERE id IN ({placeholders}) LIMIT 1"
+            if db().execute(query, batch).fetchone():
+                return True
+    return False
+
+
+def _assign_graph_ids(payload):
     id_map = {node["id"]: str(uuid.uuid4()) for node in payload["nodes"]}
     for node in payload["nodes"]:
         node["id"] = id_map[node["id"]]
@@ -145,7 +165,6 @@ def duplicate(map_id):
         edge["id"] = str(uuid.uuid4())
         edge["source_id"] = id_map[edge["source_id"]]
         edge["target_id"] = id_map[edge["target_id"]]
-    return create(payload)
 
 
 def get_settings():

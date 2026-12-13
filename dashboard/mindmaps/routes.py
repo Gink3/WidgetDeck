@@ -72,7 +72,7 @@ def maps_import():
     payload = body()
     document = payload.get("map", payload)
     try:
-        return jsonify(map=models.create(document)), 201
+        return jsonify(map=models.create(document, importing=True)), 201
     except ValueError as error:
         return api_error(error)
 
