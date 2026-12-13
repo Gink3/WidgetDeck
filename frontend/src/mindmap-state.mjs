@@ -8,3 +8,21 @@ export function mapFingerprint(map) {
   return JSON.stringify(content,(_,value)=>value && typeof value==='object' && !Array.isArray(value)
     ? Object.fromEntries(Object.keys(value).sort().map(key=>[key,value[key]])) : value);
 }
+
+// Walk up from the source. A tree edge must neither replace a parent nor close a cycle.
+export function connectionKind(edges, source, target, mode = 'auto') {
+  if (mode === 'relation') return 'relation';
+  const parents = new Map(edges.filter(edge => edge.kind === 'hierarchy')
+    .map(edge => [edge.target_id, edge.source_id]));
+  if (parents.has(target)) {
+    if (mode === 'auto') return 'relation';
+    throw new Error('This node already has a parent. Choose Auto or Relation to keep both links.');
+  }
+  for (let id = source; id; id = parents.get(id)) {
+    if (id === target) {
+      if (mode === 'auto') return 'relation';
+      throw new Error('A hierarchy cannot loop back to an ancestor. Choose Auto or Relation.');
+    }
+  }
+  return 'hierarchy';
+}

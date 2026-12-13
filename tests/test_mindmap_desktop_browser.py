@@ -125,3 +125,22 @@ class MindMapDesktopTests(unittest.TestCase):
         expect(page.locator('.mind-node')).to_have_count(2)
         page.get_by_role('button', name='Expand branch', exact=True).click()
         expect(page.locator('.mind-node')).to_have_count(3)
+
+    def test_auto_connections_keep_parent_and_accept_node_body_drops(self):
+        from playwright.sync_api import expect
+        page = self.page
+        nodes = page.locator('.react-flow__node')
+        expect(page.get_by_role('button', name='Auto', exact=True)).to_have_attribute('aria-pressed', 'true')
+        nodes.first.locator('.source').drag_to(nodes.nth(1).locator('.target'))
+        expect(page.locator('.hierarchy-edge')).to_have_count(1)
+        nodes.nth(2).locator('.source').drag_to(nodes.nth(1).locator('.node-title'))
+        expect(page.locator('.relation-edge')).to_have_count(1)
+        expect(page.locator('.hierarchy-edge')).to_have_count(1)
+        expect(page.locator('.save-status')).to_have_text('Saved')
+        page.reload()
+        expect(page.locator('.relation-edge')).to_have_count(1)
+        expect(page.locator('.hierarchy-edge')).to_have_count(1)
+        graph = page.request.get(self.base + '/tools/mindmaps/api/maps/' + self.map_id).json()['map']
+        parent, link = graph['edges']
+        self.assertEqual(parent['target_id'], link['target_id'])
+        self.assertTrue(link['directed'])

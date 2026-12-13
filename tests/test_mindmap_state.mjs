@@ -8,3 +8,15 @@ test('Mind map baseline ignores server bookkeeping while retaining editable cont
   assert.notEqual(mapFingerprint(map),mapFingerprint({...saved,nodes:[{...saved.nodes[0],title:'Edited'}]}));
   assert.notEqual(mapFingerprint(map),mapFingerprint({...map,settings:{grid:false}}));
 });
+
+import { connectionKind } from '../frontend/src/mindmap-state.mjs';
+test('Auto keeps existing parents and uses references for extra links and loops', () => {
+  const edges = [{kind:'hierarchy', source_id:'a', target_id:'b'},
+    {kind:'hierarchy', source_id:'b', target_id:'c'}];
+  assert.equal(connectionKind(edges, 'a', 'd'), 'hierarchy');
+  assert.equal(connectionKind(edges, 'd', 'c'), 'relation');
+  assert.equal(connectionKind(edges, 'c', 'a'), 'relation');
+  assert.equal(connectionKind(edges, 'a', 'd', 'relation'), 'relation');
+  assert.throws(() => connectionKind(edges, 'd', 'c', 'hierarchy'), /parent/);
+  assert.throws(() => connectionKind(edges, 'c', 'a', 'hierarchy'), /ancestor/);
+});
