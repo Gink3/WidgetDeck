@@ -1,0 +1,99 @@
+main.rg-shell {width:100%;max-width:none;margin:auto;padding:.35rem 1vw 1.5rem;box-sizing:border-box;color:var(--ink,#eee);--rg-line:var(--rule,#ffffff28);--rg-accent:var(--accent-hi,#d2afff)}
+.rg-shell [hidden] {display:none!important}
+.rg-shell .rg-bar,.rg-shell .rg-tabs,.rg-shell .rg-filters,.rg-shell [data-pagination] {display:flex;align-items:center;gap:.55rem;flex-wrap:wrap}
+.rg-shell .rg-bar {position:relative;z-index:5;flex-wrap:nowrap;min-height:0;padding:.4rem 0;background:none;border:none;width:100%;box-sizing:border-box}
+.rg-shell .rg-bar h1 {min-width:0;margin:0 auto 0 0;padding:0;font-size:clamp(1.05rem,2vw,1.35rem);line-height:1.35;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rg-shell :is(.rg-bar,.rg-records) :is(select,button,input:not([type=checkbox]),summary,a.rg-help) {background:var(--panel-hi,#292435);border:1px solid var(--rg-line);border-radius:6px;color:inherit;font:inherit;font-size:.92rem;min-height:2.3rem;padding:.44rem .7rem;cursor:pointer;box-sizing:border-box;max-width:100%;margin:0;line-height:1.35;text-decoration:none}
+.rg-shell .rg-bar h1 select {border:none;background:transparent;font:inherit;padding-left:0;width:auto}
+.rg-bar option {background:var(--panel,#201c26);color:var(--ink,#eee)}
+.rg-shell .rg-bar details.rg-menu {position:relative;margin:0;padding:0;border:0;flex:none;min-width:0}
+.rg-shell .rg-bar summary {list-style:none;display:flex;gap:.45rem;align-items:center;white-space:nowrap}
+.rg-bar summary::-webkit-details-marker {display:none}
+.rg-bar details:not([data-settings])>summary:after {content:'▾';font-size:.76rem;opacity:.8}
+.rg-shell .rg-bar [data-settings]>summary {font-size:1.24rem;padding:.25rem .55rem}
+.rg-shell .rg-bar :is(button,summary,a.rg-help):hover,.rg-shell .rg-menu[open]>summary {border-color:var(--rg-accent);color:var(--rg-accent)}
+.rg-bar details[data-rg-sync=pending]>summary:before,.rg-bar details[data-rg-sync=error]>summary:before {content:'';width:.5rem;height:.5rem;background:#efbb65;border-radius:50%}
+.rg-bar details[data-rg-sync=error]>summary:before {background:#fb727c}
+.rg-shell .rg-menu[open]>div {position:absolute;top:calc(100% + .45rem);right:0;display:grid;gap:.8rem;background:var(--panel,#201c27);border:1px solid var(--rg-line);border-radius:.65rem;box-shadow:0 .8rem 2rem #0007;color:var(--ink,#eee);padding:1rem;width:min(20rem,93vw);box-sizing:border-box;max-height:70dvh;overflow:auto;font-size:.92rem;line-height:1.45;z-index:6}
+.rg-shell .rg-menu [data-checkpoint]:empty {display:none}
+.rg-shell .rg-menu :is(p,label,form) {margin:0;padding:0;max-width:100%;min-width:0;font-size:.92rem}
+.rg-shell .rg-menu p {color:var(--muted,#ccc)}
+.rg-shell .rg-menu label {display:flex;align-items:center;gap:.6rem;flex-wrap:wrap}
+.rg-shell .rg-menu select {margin-left:auto}
+.rg-shell .rg-menu [data-fresh] {color:#ff9e9e}
+.rg-shell .rg-menu [type=file] {width:100%}
+.rg-shell .rg-menu a,.rg-shell .rg-records a,.rg-shell>.storage summary {color:var(--rg-accent)}
+.rg-shell>.storage,.rg-shell .rg-records {margin:1rem 0;padding:0;border:none}
+.rg-shell>.storage summary {cursor:pointer}
+.rg-shell .rg-tabs {border-bottom:1px solid var(--rg-line);justify-content:space-between}
+.rg-tabs [role=tablist] {display:flex;gap:1.25rem}
+.rg-shell .rg-records :is([role=tab],th button,td button) {padding:.5rem 0;background:none;border:none;border-radius:0;min-height:0;color:inherit;font:inherit}
+.rg-shell .rg-records [role=tab] {border-bottom:2px solid transparent;font-weight:600}
+.rg-shell .rg-records [aria-selected=true] {color:var(--rg-accent);border-color:currentColor}
+.rg-shell .rg-filters {margin:.8rem 0;font-size:.87rem;color:var(--muted,#c3bfca)}
+.rg-filters label {display:flex;align-items:center;gap:.4rem}
+.rg-shell .rg-filters :is(select,input[type=date]) {padding:.3rem .5rem;min-height:2rem;font-size:.86rem;color:var(--ink,#eee)}
+.rg-filters [data-total] {margin-left:auto}
+.rg-shell .rg-records [data-runs] {overflow:auto;max-width:100%;width:100%;display:block}
+.rg-shell .rg-records table {width:100%;border-collapse:collapse;white-space:nowrap;font-size:.9rem;text-align:left;font-variant-numeric:tabular-nums}
+.rg-shell .rg-records :is(th,td) {border-bottom:1px solid var(--rg-line);padding:.78rem .62rem;white-space:nowrap;text-align:left}
+.rg-shell.rg-compact .rg-records td {padding:.42rem .62rem}
+.rg-shell .rg-records th {padding-block:0;background:var(--panel-hi,#2e2836);font-weight:600}
+.rg-shell .rg-records td button {padding:0}
+.rg-shell .rg-records [data-result=died] button {color:#ffa5aa}
+.rg-shell .rg-records :is([data-result=victory],[data-result=mastered]) button {color:#91e6bb}
+.rg-records [aria-expanded]:before {content:'▸ ';color:var(--muted,#bbb)}
+.rg-records [aria-expanded=true]:before {content:'▾ '}
+.rg-records [aria-sort=ascending] button:after {content:' ↑'}
+.rg-records [aria-sort=descending] button:after {content:' ↓'}
+.rg-shell .rg-records td[title] {max-width:25rem;overflow:hidden;text-overflow:ellipsis}
+.rg-shell .rg-records td[colspan] {white-space:normal;overflow-wrap:anywhere;color:var(--muted,#ccc)}
+.rg-records tr:hover {background:#8881}
+.rg-shell .rg-records td.num {text-align:right}
+.rg-shell [data-pagination] {justify-content:center;margin:.8rem}
+.rg-shell [data-metrics] dl {display:grid;grid-template-columns:repeat(auto-fit,minmax(9rem,1fr));gap:1rem}
+.rg-shell [data-metrics] dt {color:var(--muted,#bbb);font-size:.85rem}
+.rg-shell [data-metrics] dd {margin:.3rem 0;font-size:1.35rem}
+.rg-chart {display:flex;align-items:end;height:7rem;gap:5px}
+.rg-chart span {background:var(--rg-accent);flex:1;max-width:3rem}
+.rg-shell .rg-view.expanded {position:fixed;inset:0;z-index:10000;display:flex;flex-direction:column;height:100dvh;max-height:none;min-height:0;padding:0;background:#07070a;box-sizing:border-box}
+body:has(.rg-view.expanded) {overflow:hidden}
+.rg-shell .expanded .rg-bar {background:var(--panel,#201c27);padding-inline:.7rem}
+.rg-autohide .expanded .rg-bar {position:absolute;inset:0 0 auto;transition:transform .16s}
+.rg-autohide .expanded .rg-bar:not(.rg-visible,:focus-within,:hover,:has(details[open])) {transform:translateY(calc(-100% + 5px))}
+.rg-shell:not(.rg-smooth) .rg-view canvas {image-rendering:pixelated}
+.rg-shell.rg-smooth .rg-view canvas {image-rendering:auto}
+.rg-shell .expanded :is(.rogue-screen,.ab-display,.nh-surface,.brogue-screen) {flex:1;min-height:0}
+.rg-shell .rogue-screen {overflow:auto;position:relative}
+.rg-shell .rogue-screen canvas {position:static}
+@media(max-width:719px){
+ .rg-shell .rg-bar {gap:.3rem}
+ .rg-shell .rg-bar h1,.rg-shell .rg-bar h1 select {font-size:1rem}
+ .rg-shell .rg-bar :is(summary,button,select) {font-size:.84rem;padding:.4rem}
+ .rg-shell .rg-bar .rg-menu {position:static!important}
+ .rg-shell .rg-bar .rg-menu>div {right:.2rem}
+ .rg-shell .rg-bar [data-settings] [data-saves]>div {position:static;box-shadow:none;margin-top:.5rem;width:100%;padding:.6rem;max-height:none}
+ .rg-shell .rg-tabs {font-size:.87rem;gap:.7rem;padding-bottom:.4rem}
+ .rg-tabs [role=tablist] {gap:.85rem}
+ .rg-filters label {font-size:.8rem}
+}
+.rg-shell .rg-records table :is(td,th) button[aria-expanded],.rg-shell .rg-records table th button {min-height:0;padding-block:.15rem;line-height:1.3}
+.rg-shell .rg-records table th button {padding-block:.55rem}
+.rg-shell .rg-bar .brogue-save-info>div {position:static;width:auto}
+.rg-shell .rg-bar [data-fullscreen] {flex:none;white-space:nowrap}
+.rg-shell [data-recovery]:empty {display:none}
+.rg-shell .rogue-screen {grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+.rg-shell [data-saves] [data-save-status] {display:none}
+.rg-shell .rg-bar [data-settings]:has([data-rg-sync=error])>summary {color:#ff8787}
+.rg-shell .rg-bar [data-settings]:has([data-rg-sync=pending])>summary {color:#efbb65}
+.rg-shell .rg-view canvas {min-width:0;min-height:0}
+.rg-shell .rg-view :is(.brogue-screen,.ab-display,.nh-map-wrap,.dungeon,.rogue-screen) {overflow:auto;place-items:safe center}
+.rg-shell .rg-view .nh-map-wrap canvas {height:auto;width:100%;max-height:calc(100dvh - 9rem);object-fit:contain}
+.rg-shell .rg-view.expanded .nh-map-wrap canvas {max-height:100dvh}
+@media(max-width:719px) {
+ .rg-shell .rg-bar>[data-saves],.rg-shell .rg-bar>.rg-help {display:none}
+ .rg-shell .rg-records [role=tablist] {max-width:100%;gap:clamp(.35rem,2vw,.8rem)}
+ .rg-shell .rg-records [role=tab] {font-size:.82rem;white-space:normal}
+ .rg-shell .rg-filters label {max-width:100%;min-width:0}
+ .rg-shell .rg-filters input {min-width:0}
+}

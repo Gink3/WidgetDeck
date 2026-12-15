@@ -1,0 +1,78 @@
+{% macro assets() %}
+<link rel="stylesheet" href="{{ url_for('static', filename='roguelike/shell.css') }}">
+<script type="module" src="{{ url_for('static', filename='roguelike/shell.mjs') }}"></script>
+{% endmacro %}
+
+{% macro toolbar(title, game, owner, modes, save_hint, help_url='', full_id='') %}
+<header class="rg-bar" data-tools data-variant="{{ game }}" data-player="{{ owner }}">
+  <h1>{{ title }}</h1>
+  <details data-more class="rg-menu">
+    <summary>Display</summary>
+    <div>
+      {% if modes|length > 1 %}
+      <label>Mode <select data-display aria-label="Display mode">
+        {% for value,label in modes %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+      </select></label>
+      {% else %}<span>{{ modes[0][1] }}</span>{% endif %}
+      <label>Zoom <select data-zoom>
+        <option value="fit">Fit window</option>
+        {% for zoom in [100,125,150,200] %}<option value="{{ zoom / 100 if zoom % 100 else zoom // 100 }}">{{ zoom }}%</option>{% endfor %}
+      </select></label>
+      <label><input type="checkbox" data-smooth> Smooth scaling</label>
+      {{ caller('display') }}
+    </div>
+  </details>
+  <details class="rg-menu storage" data-saves>
+    <summary>Saves</summary>
+    <div>
+      <strong>Account save</strong>
+      <span data-checkpoint></span>
+      <p>{{ save_hint }}</p>
+      {{ caller('saves') }}
+      <small data-recovery aria-live="polite"></small>
+      <button type="button" data-restore hidden data-url="{{ url_for('roguelike.previous',game=game,owner=owner) }}" data-token="{{ auth_csrf_token() }}">Restore previous checkpoint…</button>
+    </div>
+  </details>
+  {% if help_url %}<a class="rg-help" target="_blank" rel="noopener" href="{{ help_url }}">Help</a>
+  {% else %}<button type="button" class="rg-help" data-help id="help">Help</button>{% endif %}
+  <details class="rg-menu" data-settings>
+    <summary aria-label="Settings" title="Settings"><span aria-hidden="true">⚙</span></summary>
+    <div>
+      <label><input type="checkbox" data-autohide checked> Hide toolbar in fullscreen</label>
+      <label><input type="checkbox" data-compact checked> Compact run table</label>
+      {{ caller('settings') }}
+    </div>
+  </details>
+  <button type="button" data-fullscreen data-expand {% if full_id %}id="{{ full_id }}"{% endif %} aria-pressed="false">Fullscreen</button>
+</header>
+{% endmacro %}
+
+{% macro records(title, tracker, runs=[]) %}
+<section class="rg-records" data-records>
+  <script type="application/json" data-results>{{ runs|tojson }}</script>
+  <div class="rg-tabs">
+    <div role="tablist" aria-label="Personal runs">
+      {% for name in ['Run history','Leaderboard','Statistics'] %}
+      <button type="button" role="tab" id="rg-tab-{{ loop.index0 }}" aria-controls="rg-panel"
+        aria-selected="{{ 'true' if loop.first else 'false' }}" tabindex="{{ '0' if loop.first else '-1' }}">{{ name }}</button>
+      {% endfor %}
+    </div>
+    {% if tracker %}<a href="/tools/roguelike-death-tracker" target="_blank" rel="noopener">Open Death Tracker<span aria-hidden="true"> ↗</span></a>{% endif %}
+  </div>
+  <div role="tabpanel" id="rg-panel" aria-labelledby="rg-tab-0">
+    <div class="rg-filters">
+      <select data-result aria-label="Outcome"><option value="">All outcomes</option></select>
+      <label>From <input type="date" data-from></label>
+      <label>To <input type="date" data-until></label>
+      <label data-modes hidden><input type="checkbox"> Include special modes</label>
+      <span data-total></span>
+    </div>
+    <div data-metrics hidden></div>
+    <p data-empty>No completed runs yet.</p>
+    <div data-runs data-history role="region" aria-label="Run table" tabindex="0" hidden>
+      <table aria-label="{{ title }} run history"><thead></thead><tbody></tbody></table>
+    </div>
+    <div data-pagination hidden><button data-prev>Previous</button><span></span><button data-next>Next</button></div>
+  </div>
+</section>
+{% endmacro %}
