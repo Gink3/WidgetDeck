@@ -35,3 +35,10 @@ test('Crawl uses absolute depth and Sil-Q reports XP without invented gold',()=>
   assert.equal(sil['Best depth (ft)'],'50');
   assert.equal(Object.keys(sil).some(key=>key.includes('gold')),false);
 });
+
+test('DoomRL counts kills and depth without gold',()=>{
+  const metrics=Object.fromEntries(stats([{kills:3,depth:1},{kills:5,depth:7}],'doomrl'));
+  assert.equal(metrics['Total kills'],'8');
+  assert.equal(metrics['Best depth'],'7');
+  assert.ok(!Object.keys(metrics).some(label=>label.includes('gold')));
+});

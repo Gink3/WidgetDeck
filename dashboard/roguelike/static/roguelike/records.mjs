@@ -1,12 +1,13 @@
 // All results are scoped to the signed-in account and the selected variant.
 const fields = {
-  outcome:'Outcome', cause:'Cause or reason', player:'Character', deepest:'Deepest floor',
+  kills:'Kills', difficulty:'Difficulty', outcome:'Outcome', cause:'Cause or reason', player:'Character', deepest:'Deepest floor',
   depth:'Last floor', gold_gathered:'Gold gathered', gold:'Gold carried', turns:'Turns',
   score:'Score', date:'Date', seed:'Seed', mode:'Mode', level:'Level', place:'Place', rank:'Rank'
 };
 const columns = {
   brogue:'outcome cause deepest depth gold_gathered gold turns score mode seed date',
   dcss:'outcome cause player level place gold_gathered gold turns score date',
+  doomrl:'outcome cause player level depth place difficulty kills turns score date',
   ivan:'outcome cause player level gold turns score date',
   angband:'outcome cause player level depth gold turns score date',
   zangband:'outcome cause player level depth gold turns score date',
@@ -47,7 +48,8 @@ export function stats(runs,game) {
   values.push([depth==='deepest' && game!=='dcss'?'Deepest floor':'Best '+label.toLowerCase(),number(max(depth))],
     ['Average '+label.toLowerCase(),number(sum(depth)/runs.length)],
     ['Average turns',number(sum('turns')/runs.length)]);
-  if (!sil) {
+  if (game==='doomrl') values.push(['Total kills',number(sum('kills'))]);
+  else if (!sil) {
     const gathered=(columns[game]||defaults).includes('gold_gathered');
     values.push([gathered?'Total gold gathered':'Total final gold',number(sum(gathered?'gold_gathered':'gold'))]);
   }
@@ -78,6 +80,7 @@ export function mountRecords(root,game) {
     if (key==='date') return value?new Date(value).toLocaleDateString():'—';
     if (key==='outcome') return outcomes[value];
     if (key==='level' && game==='ivan' && !value) return 'Wilderness';
+    if (key==='mode' && game==='doomrl') return value || 'Standard';
     if (key==='mode') return ['Normal','Wizard',game==='brogue'?'Easy':'Explore'][value] || String(value);
     return typeof value==='number'?number(value):value||'—';
   };
